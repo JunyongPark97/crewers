@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""crewers PreToolUse hook: refuse any tool call that reaches outside the crew's work folder.
+Lives in <home>/server (staff can neither read nor edit it). Wired from <home>/work/.claude/settings.json.
+Extra words to always refuse (company names, client IDs, …) go one per line in <home>/server/deny-words.txt.
+It is a second wall: the macOS sandbox and deny rules are the first. It errs on the side of refusing."""
+import json, os, re, sys
+
+HOME = os.path.expanduser("~")
+CK = os.path.realpath(os.path.expanduser(os.environ.get("CREWERS_HOME", "~/crewers")))
+WORK = CK + "/work"
+TOOLS = {"sudo", "security", "osascript", "open", "launchctl", "defaults", "ssh", "scp", "sftp", "rsync", "codesign",
+         "aside", "tailscale", "cmux", "herdr", "screencapture", "pbcopy", "pbpaste", "say", "shortcuts", "automator"}
+WRAP = {"command", "builtin", "nohup", "exec", "env", "time", "nice", "xargs", "then", "do", "else", "sudo",
+        "caffeinate", "arch", "script", "timeout", "stdbuf", "unbuffer"}
+PATH_KEYS = ("file_path", "path", "notebook_path")
+
+
+def deny(msg):
+    print("crewers-guard: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def inside(p, base):
+    rp = os.path.realpath(os.path.join(base, os.path.expanduser(p)))
+    return rp == WORK or rp.startswith(WORK + "/")
+
+
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    deny("could not read the tool call")
+ti = d.get("tool_input") or {}
+cwd = d.get("cwd") or WORK
+blob = json.dumps(ti, ensure_ascii=False)
+
+# 1) words the owner never wants touched
+try:
+    words = [w.strip() for w in open(CK + "/server/deny-words.txt", encoding="utf-8") if w.strip() and not w.startswith("#")]
+except OSError:
+    words = []
+if any(w.lower() in blob.lower() for w in words):
+    deny("this target is off-limits for the crew.")
+
+# 2) file tools: resolve the real path (../, symlinks, new folders) and keep it inside work/
+for k in PATH_KEYS:
+    v = ti.get(k)
+    if isinstance(v, str) and v and not inside(v, cwd):
+        deny("the crew works only inside its own folder.")
+
+# 3) any absolute or ~ path in the call must stay inside work/
+for m in re.finditer(r"(?:(?<![\w.])~(?=/)|" + re.escape(HOME) + r")(/[^\s\"'`;|&)<>]*)?", blob):
+    if not inside(HOME + (m.group(1) or ""), "/"):
+        deny("the crew works only inside its own folder.")
+
+# 4) shell: refuse blocked tools at any command position, behind wrappers (command/nohup/env/…), or quoted (bash -c '…', ["open", …])
+if d.get("tool_name") == "Bash":
+    cmd = str(ti.get("command", ""))
+    heads = []
+    for seg in re.split(r"[;&|`\n]+|\$\(|\b(?:then|do|else)\b", cmd):
+        toks = [t for t in seg.strip().split() if t]
+        while toks and (re.match(r"^\w+=", toks[0]) or toks[0] in WRAP or toks[0].startswith("-")):
+            toks.pop(0)
+        if toks:
+            heads.append(os.path.basename(toks[0].strip("'\"")))
+    quoted = [x for x in re.findall(r"[\"']([^\"']+)[\"']", cmd) if x.strip()]
+    q_heads = [os.path.basename(x.split()[0]) for x in quoted]
+    alt = "|".join(sorted(TOOLS))
+    exact_q = re.search(r"[\"']\s*(?:/[\w/.-]*/)?(" + alt + r")\s*[\"']", cmd)
+    loose = re.search(r"(^|[\s;&|`/])(" + alt + r")(?=[\s;&|`)]|$)", cmd)
+    split_word = re.search(r"\b(o''pen|o\"\"pen|sec''urity|osa''script)\b", cmd)
+    for tok in re.findall(r"[^\s\"'`;|&<>()]*\.\.[^\s\"'`;|&<>()]*", cmd):   # ../ paths must stay inside work/
+        if "/" in tok and not inside(tok, cwd):
+            deny("the crew works only inside its own folder.")
+    if exact_q or loose or split_word or any(h in TOOLS for h in heads + q_heads):
+        deny("that command is not available to the crew.")
+sys.exit(0)

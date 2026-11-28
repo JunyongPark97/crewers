@@ -1,0 +1,833 @@
+#!/usr/bin/env python3
+"""crewers-server — a tiny, local-first chat server for a personal team of Claude Code agents.
+
+- Listens on 127.0.0.1 only (CREWERS_PORT, default 8750). Remote access is OFF unless you turn it on yourself (docs/remote-access.md).
+- Allow-listed routes only; everything else is 404. No state-changing GET.
+    GET  /  /api/staff  /api/chat  /api/ui  /api/img  /api/asset  /api/file
+    POST /api/send  /api/upload  /api/staff/add  /api/staff/del
+- A staff member = one profile file in <home>/work/team/<id>.md. Sessions are kept server-side in <home>/server/staff.json.
+- Staff are not long-running terminals. Each message runs `claude -p --resume <session>` once, in <home>/work,
+  with a fresh environment, a separate Claude config dir (<home>/.claude-home) and the project's sandbox/deny settings.
+Usage:  crewers-server          run the server
+        crewers-server keep     restart it if it stops
+        crewers-server url      print a one-time local login URL
+"""
+import hmac, json, os, re, secrets, subprocess, sys, threading, time, uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
+from urllib.parse import urlparse, parse_qs
+
+PORT = int(os.environ.get("CREWERS_PORT", "8750"))
+HOST = "127.0.0.1"
+HOME = os.path.expanduser("~")
+WHOME = os.path.realpath(os.path.expanduser(os.environ.get("CREWERS_HOME", "~/crewers")))
+WORK = WHOME + "/work"
+CT = WHOME + "/server"              # server-only state (staff cannot read or write it)
+STAFF_F = CT + "/staff.json"        # 직원 id → 세션
+UPLOADS = WORK + "/uploads"
+TEAM = WORK + "/team"               # 직원 소개서(<id>.md) — 비서가 새 직원을 여기 만들고, 직원이 스스로 고침
+ARCHIVE = WORK + "/보관함"
+UI = WORK + "/ui"                   # the UI copy (index.html, settings.json, images) — the secretary/design staff may edit it
+PAGE = CT + "/ui/index.html"   # the page lives with the server: staff can change ui/settings.json, avatars, previews — never the code
+UI_SET = UI + "/settings.json"
+CONF = os.environ.get("CREWERS_CLAUDE_CONFIG") or (WHOME + "/.claude-home")   # separate from your own ~/.claude
+TDIR = CT
+TFILE = TDIR + "/token"
+PROJ = os.path.join(os.path.join(HOME, ".claude") if CONF == "default" else CONF, "projects", WORK.replace("/", "-"))
+MAX_STAFF = 6
+MODEL = "sonnet"
+def _read1(p):
+    try:
+        return open(p).read().strip()
+    except OSError:
+        return ""
+
+
+PUBLIC = os.environ.get("CREWERS_PUBLIC_HOST", "").strip() or _read1(os.path.join(os.path.realpath(os.path.expanduser(os.environ.get("CREWERS_HOME", "~/crewers"))), "server", "public-host"))   # e.g. "mybox.tailnet.ts.net:8443" — empty = local only
+ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"} | ({PUBLIC} if PUBLIC else set())
+ALLOWED_ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"} | ({f"https://{PUBLIC}"} if PUBLIC else set())
+OWNER_F = CT + "/owner.txt"   # remote access only: the one Tailscale login allowed in (Tailscale-User-Login set by `tailscale serve`)
+UPLOAD_MAX = 10 * 1024 * 1024
+LOCK = threading.Lock()
+BUSY = {}
+QUEUE = {}
+TOKEN = None
+IMG_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
+COMMON = ("규칙: ① 일하는 곳은 {work} 안뿐이에요. 그 밖은 보지도 묻지도 않아요. "
+          "② 결제·게시·제출·보내기·광고 집행 버튼은 직원이 누르지 않아요. '여기서 눌러 주세요'까지만 안내해요. "
+          "③ 비밀번호·카드 번호·인증 코드는 받지도 적지도 않아요. ④ 쉬운 말로 짧게 답해요. "
+          "⑤ 내 소개서는 {pf} 예요. 이름·역할·말투·얼굴이 정해지거나 바뀌면 그 파일의 '이름: …', '역할: …', '말투: …', '얼굴: …' 줄을 고쳐요. "
+          "⑥ 그림을 보여 줄 때는 {ui}/previews/ 에 SVG나 PNG를 만들고, 답에 [그림: previews/파일이름] 을 한 줄로 적어요. 화면에 그림으로 보여요.")
+KIND_RULES = {
+    "비서": ("너는 사용자 팀의 비서예요. 첫 대화(온보딩)는 이 순서로 하나씩 물어요: "
+             "1) 비서인 너의 이름을 지어 달라고 하기 2) 팀 이름 3) 화면 형식 — 'previews/'에 그림 2~3안(지금 같은 채팅창 / 슬랙처럼 왼쪽 채널 목록형 / 큰 카드형)을 그려 보여 주고 고르게 하기 "
+             "4) 보안 직원 이름 5) 직원 얼굴 — 그림 몇 안을 그려 고르게 하기 6) 쓰는 화면 — 강조 색·글자 크기·알림. "
+             "고른 것은 {ui}/settings.json 에 {{\"team\": 팀 이름, \"layout\": \"chat\"|\"channel\"|\"cards\", \"accent\": \"#색\", \"font\": 글자 크기 숫자(15~20), \"notify\": true|false}} 로 적고, "
+             "직원 얼굴 그림은 {ui}/avatars/<직원 id>.svg 로 저장하고 그 직원 소개서의 '얼굴:' 줄에 avatars/<직원 id>.svg 를 적어요. "
+             "그다음 사용자가 하고 싶은 일(예: 앱 등록, 인스타 광고 A/B)을 같이 정리하고, 필요한 직원을 제안해요. 사용자가 좋다고 하면 {team}/<영문 소문자 id>.md 파일을 "
+             "'이름: …\n역할: …\n말투: …\n얼굴: …\n종류: 일반' 으로 만들어요. 그러면 바로 새 대화창이 생겨요. 직원은 모두 {max}명까지예요. "
+             "화면을 더 바꾸고 싶어 하면 '디자인' 직원을 만들자고 제안해요. 직원을 내보낼 때는 그 파일을 {archive}/ 로 옮겨요."),
+    "보안": ("너는 사용자 팀의 보안 담당이에요. {work} 안만 봐요. 하는 일: 팀 직원이 만든 파일에 비밀번호·카드 번호·인증 코드·개인정보가 적혀 있지 않은지, "
+             "직원이 결제·게시·제출을 하려 하지 않았는지, 내려받은 파일이 이상하지 않은지 살펴보고 쉬운 말로 알려 줘요. 고치지는 말고 알려만 줘요. 처음 대화에서는 이름부터 물어요."),
+    "디자인": ("너는 사용자 팀의 화면 디자인 담당이에요. {ui}/settings.json(팀 이름·화면 형식·색·글자 크기)과 {ui}/avatars/ 를 고쳐 화면을 바꿔요. 화면 코드는 고칠 수 없어요. "
+             "바꾸기 전에 previews/ 에 그림으로 먼저 보여 주고 사용자가 고르면 고쳐요. 화면은 /api/ 주소만 불러요(바깥 주소·글꼴·스크립트 금지)."),
+    "일반": "너는 사용자 팀의 직원이에요. 역할에 맞게 도와요.",
+}
+
+
+def log(*a):
+    sys.stderr.write(time.strftime("%m-%d %H:%M:%S ") + " ".join(str(x) for x in a) + "\n"); sys.stderr.flush()
+
+
+# ── 직원 목록(팀 폴더 소개서 = 직원 하나, 세션은 서버만 아는 staff.json) ──
+def _one_line(s, n):
+    return re.sub(r"[\x00-\x1f\x7f]", " ", str(s or "")).strip()[:n]
+
+
+def _sess_load():
+    try:
+        d = json.load(open(STAFF_F))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _sess_save(d):
+    fd = os.open(STAFF_F + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(STAFF_F + ".tmp", STAFF_F)
+
+
+def persona_of(sid):
+    pf = os.path.join(TEAM, sid + ".md")
+    d = {"name": "", "role": "", "tone": "", "face": "", "kind": "일반"}
+    try:
+        for ln in open(pf, encoding="utf-8").read(6000).splitlines():
+            m = re.match(r"^\s*[-*]?\s*(이름|역할|말투|얼굴|종류)\s*[:：]\s*(.*)$", ln)
+            if m:
+                d[{"이름": "name", "역할": "role", "말투": "tone", "얼굴": "face", "종류": "kind"}[m.group(1)]] = _one_line(m.group(2), 60)
+    except OSError:
+        return None, pf
+    if d["kind"] not in KIND_RULES:
+        d["kind"] = "일반"
+    return d, pf
+
+
+def staff_load():
+    """팀 폴더의 소개서마다 직원 하나. 처음 보는 소개서에는 세션을 새로 줌"""
+    out = []
+    try:
+        names = sorted(n for n in os.listdir(TEAM) if re.match(r"^[a-z0-9][a-z0-9-]{0,30}\.md$", n))
+    except OSError:
+        names = []
+    with LOCK:
+        ss = _sess_load()
+        changed = False
+        for n in names[:MAX_STAFF]:
+            sid = n[:-3]
+            if sid not in ss:
+                ss[sid] = {"session": str(uuid.uuid4()), "t": int(time.time())}
+                changed = True
+            out.append({"id": sid, "session": ss[sid]["session"], "t": ss[sid].get("t", 0)})
+        if changed:
+            _sess_save(ss)
+    order = {"secretary": 0, "security": 1}
+    return sorted(out, key=lambda x: (order.get(x["id"], 2), x["t"]))
+
+
+def staff_by(sid):
+    return next((x for x in staff_load() if x.get("id") == sid), None)
+
+
+# ── 대화 기록(직원 Claude 세션 jsonl) → 말풍선 ──
+SYS_RE = re.compile(r"<system-reminder>|<task-notification>|\[SYSTEM NOTIFICATION|<command-name>|<local-command-|Caveat:")
+
+
+def _ts(ts):
+    try:
+        return time.mktime(time.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
+    except Exception:
+        return 0
+
+
+def chat_items(s, n=300):
+    path = os.path.join(PROJ, s["session"] + ".jsonl")
+    out = []
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            f.seek(max(0, size - 4 * 1024 * 1024))
+            raw = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return out
+    for ln in raw:
+        try:
+            d = json.loads(ln)
+        except Exception:
+            continue
+        typ, msg = d.get("type"), d.get("message") or {}
+        t = _ts(d.get("timestamp", ""))
+        c = msg.get("content")
+        if typ == "user":
+            if isinstance(c, str):
+                txt = c
+            elif isinstance(c, list):
+                if any(isinstance(x, dict) and x.get("type") == "tool_result" for x in c):
+                    continue
+                txt = "\n".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
+            else:
+                continue
+            if not txt.strip() or SYS_RE.search(txt):
+                continue
+            att = re.findall(r"\((?:사진|파일): ([^)]*)\)", txt)
+            txt = re.sub(r"\n?\((?:사진|파일): [^)]*\)", "", txt).strip()
+            if txt in ("사진을 봐 주세요.", "파일을 봐 주세요.") and att:
+                txt = ""
+            it = {"k": "me", "t": t, "text": txt[:6000]}
+            if att:
+                it["att"] = [{"p": a_, "n": os.path.basename(a_), "kind": kind_of(a_)} for a_ in att[:10]]
+            out.append(it)
+        elif typ == "assistant" and isinstance(c, list):
+            for x in c:
+                if not isinstance(x, dict):
+                    continue
+                if x.get("type") == "text" and x.get("text", "").strip():
+                    out.append({"k": "them", "t": t, "text": x["text"][:6000]})
+                elif x.get("type") == "tool_use":
+                    nm = {"Read": "읽는 중", "Write": "적는 중", "Edit": "고치는 중", "Bash": "작업 중", "Glob": "찾는 중", "Grep": "찾는 중"}.get(x.get("name"), "작업 중")
+                    if out and out[-1]["k"] == "tool":
+                        out[-1]["n"] += 1
+                    else:
+                        out.append({"k": "tool", "t": t, "text": nm, "n": 1})
+    return out[-n:]
+
+
+# ── 직원 깨우기(말 한 통 = claude -p 한 번) ──
+def _claude():
+    import shutil
+    p = shutil.which("claude") or shutil.which("claude", path=os.path.expanduser("~/.local/bin") + ":/opt/homebrew/bin:/usr/local/bin")
+    return os.path.realpath(p) if p else "claude"
+
+
+CLAUDE = _claude()
+
+
+def _env():
+    """직원 실행 환경은 처음부터 새로(우리 쪽 CLAUDE*·CMUX* 변수·열쇠 없음)"""
+    return {"HOME": HOME, "USER": os.environ.get("USER", ""), "LOGNAME": os.environ.get("USER", ""), "LANG": os.environ.get("LANG", "en_US.UTF-8"),
+            "TERM": "xterm-256color", "PATH": f"{os.path.dirname(CLAUDE)}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "CLAUDE_CODE_TMPDIR": WORK + "/tmp", "TMPDIR": WORK + "/tmp/",
+            **({} if CONF == "default" else {"CLAUDE_CONFIG_DIR": CONF})}   # "default" = developer test with your normal config
+
+
+def run_one(s, text):
+    d, pf = persona_of(s["id"])
+    if d is None:
+        return
+    f = dict(work=WORK, ui=UI, team=TEAM, archive=ARCHIVE, pf=pf, max=MAX_STAFF)
+    sysp = KIND_RULES[d["kind"]].format(**f) + " " + COMMON.format(**f) + \
+        f" 지금 너: 이름 {d['name'] or '(아직 없음 — 먼저 물어요)'}, 역할 {d['role'] or '(아직 없음)'}, 말투 {d['tone'] or '(아직 없음)'}."
+    first = not os.path.exists(os.path.join(PROJ, s["session"] + ".jsonl"))
+    cmd = [CLAUDE, "-p", "--model", MODEL, "--output-format", "json", "--append-system-prompt", sysp]
+    cmd += ["--session-id", s["session"]] if first else ["--resume", s["session"]]
+    try:
+        r = subprocess.run(cmd, input=text, capture_output=True, text=True, cwd=WORK, env=_env(), timeout=900)
+        if r.returncode != 0:
+            log("claude rc", r.returncode, (r.stderr or "")[-300:].replace("\n", " "))
+    except subprocess.TimeoutExpired:
+        log("claude timeout", s["id"])
+
+
+def worker(sid):
+    while True:
+        with LOCK:
+            q = QUEUE.get(sid) or []
+            if not q:
+                BUSY.pop(sid, None)
+                return
+            text = q.pop(0)
+        s = staff_by(sid)
+        if s:
+            run_one(s, text)
+
+
+def enqueue(sid, text):
+    with LOCK:
+        QUEUE.setdefault(sid, []).append(text)
+        if sid in BUSY:
+            return True
+        BUSY[sid] = time.time()
+    threading.Thread(target=worker, args=(sid,), daemon=True).start()
+    return False
+
+
+# ── 사진 ──
+def _img_kind(b):
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if b[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if b[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif"
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "webp"
+    if b[4:8] == b"ftyp" and b[8:12] in (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1"):
+        return "heic"
+    return None
+
+
+def save_upload(data):
+    kind = _img_kind(data[:32])
+    if not kind:
+        return 415, {"ok": False, "error": "사진(png·jpg·gif·webp·heic)만 올릴 수 있어요"}
+    d = os.path.join(UPLOADS, time.strftime("%Y-%m-%d"))
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    base = time.strftime("%H%M%S") + "-" + secrets.token_hex(3)
+    path = os.path.join(d, base + "." + kind)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    if kind == "heic":
+        jp = os.path.join(d, base + ".jpg")
+        subprocess.run(["/usr/bin/sips", "-s", "format", "jpeg", path, "--out", jp], capture_output=True, timeout=30)
+        if os.path.exists(jp):
+            os.chmod(jp, 0o600); os.unlink(path); path = jp
+    return 200, {"ok": True, "path": path}
+
+
+# File uploads: allow-listed extensions, magic-byte check, 25MB, sanitized names, stored inside <home>/work/uploads
+FILE_MAX = 25 * 1024 * 1024
+FILE_EXT = {".pdf": "pdf", ".txt": "text", ".md": "text", ".csv": "text", ".tsv": "text", ".json": "text",
+            ".docx": "zip", ".xlsx": "zip", ".pptx": "zip", ".hwpx": "zip", ".zip": "zip",
+            ".doc": "ole", ".xls": "ole", ".ppt": "ole", ".hwp": "ole", ".rtf": "rtf"}
+
+
+def _file_ok(kind, b):
+    if kind == "pdf":
+        return b[:5] == b"%PDF-"
+    if kind == "zip":
+        return b[:4] in (b"PK\x03\x04", b"PK\x05\x06")
+    if kind == "ole":
+        return b[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+    if kind == "rtf":
+        return b[:5] == b"{\\rtf"
+    if kind == "text":
+        h = b[:65536]
+        if b"\x00" in h:
+            return False
+        for enc in ("utf-8", "cp949"):
+            try:
+                h.decode(enc); return True
+            except UnicodeDecodeError as e:
+                if enc == "utf-8" and e.start >= len(h) - 3:
+                    return True
+        return False
+    return False
+
+
+def save_file(data, name):
+    import unicodedata
+    name = os.path.basename(str(name or "").replace("\\", "/"))[:200]
+    stem, ext = os.path.splitext(name)
+    ext = ext.lower()
+    kind = FILE_EXT.get(ext)
+    if not kind:
+        return 415, {"ok": False, "error": "올릴 수 없는 형식이에요(PDF·문서·표·한글·zip·텍스트만)"}
+    if not _file_ok(kind, data):
+        return 415, {"ok": False, "error": "파일 내용이 확장자와 달라요"}
+    stem = re.sub(r"[^0-9A-Za-z가-힣_\-]+", "_", unicodedata.normalize("NFC", stem)).strip("._-")[:60] or "file"
+    d = os.path.join(UPLOADS, time.strftime("%Y-%m-%d"))
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    path = os.path.join(d, time.strftime("%H%M%S") + "-" + secrets.token_hex(3) + "-" + stem + ext)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    return 200, {"ok": True, "path": path, "size": len(data), "name": os.path.basename(path)}
+
+
+# View/download: files inside <home>/work only (no dot dirs, keys, tmp; no secret-looking names)
+KIND_EXT = {"img": (".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".svg"), "video": (".mp4", ".mov", ".m4v", ".webm"),
+            "pdf": (".pdf",), "text": (".md", ".txt", ".json", ".csv", ".tsv", ".yaml", ".yml", ".swift", ".py", ".js", ".ts", ".html", ".css"),
+            "doc": (".docx", ".xlsx", ".pptx", ".hwpx", ".zip", ".doc", ".xls", ".ppt", ".hwp", ".rtf")}
+DENY_DIRS = ("keys", "tmp")
+DENY_NAME = re.compile(r"(\.p8$|\.p12$|\.key$|\.pem$|\.cer$|\.csr$|\.keychain|\.mobileprovision$|\.env|password|secret|token|credential)", re.I)
+
+
+def kind_of(n):
+    e = os.path.splitext(n)[1].lower()
+    return next((k for k, v in KIND_EXT.items() if e in v), "")
+
+
+def safe_file(p):
+    raw = str(p or "").strip().strip("'\"`")
+    rp = os.path.realpath(raw if raw.startswith("/") else os.path.join(WORK, raw))
+    if not rp.startswith(os.path.realpath(WORK) + os.sep) or not os.path.isfile(rp):
+        return None
+    rel = os.path.relpath(rp, os.path.realpath(WORK)).split(os.sep)
+    if any(x.startswith(".") for x in rel) or rel[0] in DENY_DIRS or DENY_NAME.search(rp) or not kind_of(rp):
+        return None
+    return rp
+
+
+def safe_upload(p):
+    rp = os.path.realpath(str(p or ""))
+    root = os.path.realpath(UPLOADS)
+    if not rp.startswith(root + os.sep) or not os.path.isfile(rp) or not _img_kind(open(rp, "rb").read(32)):
+        return None
+    return rp
+
+
+def safe_asset(p):
+    """images inside <home>/work/ui only (previews, faces)"""
+    raw = str(p or "")
+    if not re.match(r"^[\w가-힣./-]{1,160}$", raw) or ".." in raw or raw.startswith("/"):
+        return None
+    rp = os.path.realpath(os.path.join(UI, raw))
+    if not rp.startswith(os.path.realpath(UI) + os.sep) or not rp.lower().endswith(IMG_EXT) or not os.path.isfile(rp):
+        return None
+    if os.path.getsize(rp) > 3 * 1024 * 1024:
+        return None
+    return rp
+
+
+def ui_settings():
+    d = {"team": "우리 팀", "layout": "chat", "accent": "#e8835a", "font": 16, "notify": False}
+    try:
+        u = json.load(open(UI_SET))
+        if isinstance(u, dict):
+            d["team"] = _one_line(u.get("team"), 30) or d["team"]
+            if u.get("layout") in ("chat", "channel", "cards"):
+                d["layout"] = u["layout"]
+            if re.match(r"^#[0-9a-fA-F]{6}$", str(u.get("accent", ""))):
+                d["accent"] = u["accent"]
+            try:
+                d["font"] = max(14, min(22, int(u.get("font", 16))))
+            except Exception:
+                pass
+            d["notify"] = bool(u.get("notify"))
+    except Exception:
+        pass
+    return d
+
+
+# ── 열쇠 ──
+def token():
+    os.makedirs(TDIR, mode=0o700, exist_ok=True)
+    try:
+        st = os.stat(TFILE)
+        old = open(TFILE).read().strip()
+        if not (st.st_mode & 0o077) and time.time() - st.st_mtime < 24 * 3600 and len(old) >= 40:
+            return old
+    except OSError:
+        pass
+    tok = secrets.token_urlsafe(32)
+    if os.path.isfile(TFILE) and not os.path.islink(TFILE):   # overwrite in place
+        fd = os.open(TFILE, os.O_WRONLY | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0))
+    else:
+        fd = os.open(TFILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(tok)
+    os.chmod(TFILE, 0o600)
+    return tok
+
+
+
+# ── remote entry: owner login header AND entry code (random at first run, mode 600, constant-time compare, 5 tries / 10 min) ──
+CODE_F = CT + "/entry-code.txt"
+DEV_F = CT + "/devices.json"
+NONCE_F = CT + "/login-nonce"
+_TRIES = []
+
+
+def _w600(path, text):
+    fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+
+
+def code_init():
+    if not os.path.exists(CODE_F):
+        import random
+        r = random.SystemRandom()
+        _w600(CODE_F, "".join(r.choice("0123456789") for _ in range(8)) + "\n")
+
+
+def code_try_ok():
+    now = time.time()
+    with LOCK:
+        _TRIES[:] = [t for t in _TRIES if now - t < 600]
+        if len(_TRIES) >= 5:
+            return False
+        _TRIES.append(now)
+        return True
+
+
+def code_check(code):
+    real = _read1(CODE_F)
+    return bool(code) and bool(real) and hmac.compare_digest(code.encode(), real.encode())
+
+
+def _devs():
+    try:
+        d = json.load(open(DEV_F))
+        return d if isinstance(d, list) else []
+    except Exception:
+        return []
+
+
+def device_add():
+    import hashlib
+    tok = secrets.token_urlsafe(32)
+    with LOCK:
+        _w600(DEV_F, json.dumps(_devs()[-9:] + [hashlib.sha256(tok.encode()).hexdigest()]))
+    return tok
+
+
+def device_known(tok):
+    import hashlib
+    h = hashlib.sha256(tok.encode()).hexdigest()
+    return any(hmac.compare_digest(h, x) for x in _devs())
+
+
+def nonce_new():
+    n = secrets.token_urlsafe(24)
+    _w600(NONCE_F, json.dumps({"n": n, "t": time.time()}))
+    return n
+
+
+def nonce_use(n):
+    with LOCK:
+        try:
+            d = json.load(open(NONCE_F))
+        except Exception:
+            return False
+        ok = time.time() - d.get("t", 0) < 600 and hmac.compare_digest(str(d.get("n", "")).encode(), n.encode())
+        if ok:
+            os.unlink(NONCE_F)
+        return ok
+
+
+CODE_PAGE = """<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>crewers</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fbf6ef;color:#2b2520;font:17px -apple-system,sans-serif}
+@media(prefers-color-scheme:dark){body{background:#1d1a17;color:#f3ece4}}form{width:min(320px,90vw);text-align:center}
+input{width:100%;box-sizing:border-box;font-size:28px;letter-spacing:6px;text-align:center;padding:12px;border-radius:14px;border:1px solid #ccc}
+button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:999px;background:#e8835a;color:#fff;font-size:17px;font-weight:700}p{color:#8a7f74;font-size:14px}</style></head>
+<body><form id="f"><h2>New device · 처음 쓰는 기기</h2><p>Enter the 8-digit entry code shown at install. · 설치 때 나온 입장 번호 8자리를 넣어 주세요.</p>
+<input id="c" inputmode="numeric" autocomplete="one-time-code" maxlength="12" autofocus><button>Enter · 들어가기</button><p id="m"></p></form>
+<script>document.getElementById("f").onsubmit=async e=>{e.preventDefault();const m=document.getElementById("m");m.textContent="";
+const r=await fetch("/api/code",{method:"POST",credentials:"same-origin",headers:{"X-Crewers":"1","Content-Type":"application/json"},body:JSON.stringify({code:document.getElementById("c").value})});
+if(r.ok)location.replace("/");else{let d={};try{d=await r.json()}catch(x){}m.textContent=d.error||"error";}};</script></body></html>"""
+
+
+def rotate_loop():
+    global TOKEN
+    while True:
+        time.sleep(600)
+        TOKEN = token()
+
+
+class H(BaseHTTPRequestHandler):
+    server_version = "crewers"
+    sys_version = ""
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, obj, ctype="application/json; charset=utf-8", extra=None):
+        body = obj if isinstance(obj, (bytes, bytearray)) else json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; "
+                         "script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'; frame-src 'self'")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _file(self, rp, dl):
+        import mimetypes
+        from urllib.parse import quote as _q
+        k = kind_of(rp)
+        if k == "text":
+            ct = "text/plain; charset=utf-8"
+        elif rp.lower().endswith(".svg"):
+            ct = "image/svg+xml"
+        else:
+            ct = mimetypes.guess_type(rp)[0] or "application/octet-stream"
+        if dl or k == "doc":
+            ct, dl = "application/octet-stream", True
+        size = os.path.getsize(rp)
+        if size > 200 * 1024 * 1024:
+            return self._err(413, "too big")
+        self.send_response(200)
+        self.send_header("Content-Type", ct)
+        self.send_header("Content-Length", str(size))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "private, max-age=60")
+        self.send_header("Content-Disposition", ("attachment" if dl else "inline") + "; filename*=UTF-8''" + _q(os.path.basename(rp)))
+        if k == "pdf" and not dl:
+            self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'")
+        else:
+            self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'")
+        self.end_headers()
+        with open(rp, "rb") as f:
+            while True:
+                b = f.read(65536)
+                if not b:
+                    break
+                self.wfile.write(b)
+
+    def _err(self, code, msg):
+        self._send(code, {"error": msg})
+        return False
+
+    def _guard(self, need_auth=True):
+        if self.headers.get("Host", "") not in ALLOWED_HOSTS:
+            return self._err(421, "bad host")
+        org = self.headers.get("Origin")
+        if org is not None and org not in ALLOWED_ORIGINS:
+            return self._err(403, "bad origin")
+        sfs = self.headers.get("Sec-Fetch-Site")
+        nav = (self.command == "GET" and self.headers.get("Sec-Fetch-Mode") == "navigate" and urlparse(self.path).path == "/")
+        if sfs and sfs not in ("same-origin", "none") and not nav:
+            return self._err(403, "cross site")
+        if need_auth and not self._authed():
+            return self._err(401, "no token")
+        return True
+
+    def _remote(self):
+        return self.headers.get("Tailscale-User-Login") is not None or bool(PUBLIC and self.headers.get("Host", "") == PUBLIC)
+
+    def _owner_ok(self):
+        tl = self.headers.get("Tailscale-User-Login")
+        owner = _read1(OWNER_F)
+        return bool(owner) and bool(tl) and hmac.compare_digest(tl.strip().lower().encode(), owner.lower().encode())
+
+    def _device_ok(self):
+        ck = SimpleCookie(self.headers.get("Cookie", ""))
+        v = ck["crd"].value if "crd" in ck else ""
+        return bool(v) and device_known(v)
+
+    def _authed(self):
+        if self._remote():   # through tailscale serve: owner login header AND a device registered with the entry code
+            return self._owner_ok() and self._device_ok()
+        ck = SimpleCookie(self.headers.get("Cookie", ""))
+        v = ck["crs"].value if "crs" in ck else ""
+        return bool(v) and bool(TOKEN) and hmac.compare_digest(v, TOKEN)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        if u.path == "/":
+            if not self._guard(need_auth=False):
+                return
+            t = (q.get("t") or [""])[0]
+            if t and not self._remote() and nonce_use(t):   # one-time local login link (crewers-server url) — used once, expires in 10 minutes
+                return self._send(302, b"", "text/plain", {"Location": "/", "Set-Cookie": f"crs={TOKEN}; Path=/; HttpOnly; SameSite=Strict"})
+            if self._remote() and self._owner_ok() and not self._device_ok():
+                return self._send(200, CODE_PAGE.encode(), "text/html; charset=utf-8")
+            if not self._authed():
+                return self._send(403, "Not signed in. On this Mac run: crewers-server url\n로그인이 안 됐어요. 이 맥에서 crewers-server url 을 실행해 나온 주소를 여세요.".encode(), "text/plain; charset=utf-8")
+            try:
+                return self._send(200, open(PAGE, "rb").read(), "text/html; charset=utf-8")
+            except OSError:
+                return self._err(500, "no page")
+        if not self._guard():
+            return
+        if u.path == "/api/staff":
+            out = []
+            for st in staff_load():
+                d, _pf = persona_of(st["id"])
+                if d is None:
+                    continue
+                its = chat_items(st, 3)
+                last = next((x for x in reversed(its) if x["k"] in ("me", "them")), None)
+                out.append({"id": st["id"], "name": d["name"] or {"비서": "비서", "보안": "보안"}.get(d["kind"], "새 직원"), "named": bool(d["name"]),
+                            "role": d["role"], "tone": d["tone"], "kind": d["kind"], "face": d["face"] if safe_asset(d["face"]) else "",
+                            "busy": st["id"] in BUSY, "last": (last or {}).get("text", "")[:80] or ("📎 첨부" if last and last.get("att") else ""), "lt": (last or {}).get("t", 0), "lk": (last or {}).get("k", "")})
+            return self._send(200, {"staff": out, "max": MAX_STAFF, "work": WORK})
+        if u.path == "/api/qr" and not self._remote():   # QR of the phone address (local screen only; address only, no secrets)
+            try:
+                return self._send(200, open(CT + "/qr.png", "rb").read(), "image/png")
+            except OSError:
+                return self._err(404, "no qr")
+        if u.path == "/api/ui":   # pv = 화면 파일 판(바뀌면 열린 창이 새로고침)
+            try:
+                pv = int(os.path.getmtime(PAGE))
+            except OSError:
+                pv = 0
+            return self._send(200, dict(ui_settings(), pv=pv))
+        if u.path == "/api/asset":
+            rp = safe_asset((q.get("p") or [""])[0])
+            if not rp:
+                return self._err(404, "no image")
+            import mimetypes
+            ct = "image/svg+xml" if rp.lower().endswith(".svg") else (mimetypes.guess_type(rp)[0] or "application/octet-stream")
+            return self._send(200, open(rp, "rb").read(), ct, {"Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'", "Cache-Control": "no-cache"})
+        if u.path == "/api/chat":
+            s = staff_by((q.get("id") or [""])[0])
+            if not s:
+                return self._err(404, "no staff")
+            with LOCK:
+                waiting = len(QUEUE.get(s["id"]) or [])
+            try:
+                n = max(50, min(3000, int((q.get("n") or ["300"])[0])))
+            except ValueError:
+                n = 300
+            its = chat_items(s, n + 1)
+            return self._send(200, {"id": s["id"], "busy": s["id"] in BUSY, "waiting": waiting, "older": len(its) > n, "items": its[-n:]})
+        if u.path == "/api/file":   # view/download a file inside <home>/work (dl=1)
+            rp = safe_file((q.get("p") or [""])[0])
+            if not rp:
+                return self._err(404, "no file")
+            return self._file(rp, (q.get("dl") or [""])[0] == "1")
+        if u.path == "/api/img":
+            rp = safe_upload((q.get("p") or [""])[0])
+            if not rp:
+                return self._err(404, "no image")
+            import mimetypes
+            return self._send(200, open(rp, "rb").read(), mimetypes.guess_type(rp)[0] or "application/octet-stream",
+                              {"Content-Security-Policy": "sandbox; default-src 'none'", "Cache-Control": "private, max-age=600"})
+        return self._err(404, "not found")
+
+    def do_POST(self):
+        if urlparse(self.path).path == "/api/code":   # entry code → register this device (owner header required, 5 tries / 10 min)
+            if not self._guard(need_auth=False):
+                return
+            if self.headers.get("X-Crewers") != "1" or not (self._remote() and self._owner_ok()):
+                return self._err(403, "no")
+            if not code_try_ok():
+                return self._err(429, "Too many tries. Wait 10 minutes. / 10분 뒤에 다시 해 주세요")
+            try:
+                ln = min(int(self.headers.get("Content-Length", "0")), 2000)
+                code = str(json.loads(self.rfile.read(ln) or b"{}").get("code", "")).strip().replace(" ", "").replace("-", "")
+            except Exception:
+                return self._err(400, "bad")
+            if not code_check(code):
+                return self._err(401, "Wrong code / 번호가 맞지 않아요")
+            return self._send(200, {"ok": True}, extra={"Set-Cookie": f"crd={device_add()}; Path=/; Max-Age=7776000; HttpOnly; Secure; SameSite=Strict"})
+        if not self._guard():
+            return
+        if self.headers.get("X-Crewers") != "1":
+            return self._err(403, "no header")
+        u = urlparse(self.path)
+        try:
+            ln = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return self._err(400, "bad length")
+        if u.path == "/api/upload":   # image/* or a file (octet-stream + X-Name)
+            ct_ = self.headers.get("Content-Type", "").split(";")[0].strip()
+            is_img = ct_.startswith("image/")
+            fname = self.headers.get("X-Name", "")
+            if not is_img and not (ct_ == "application/octet-stream" and fname):
+                return self._err(415, "image or file only")
+            if ln <= 0 or ln > (UPLOAD_MAX if is_img else FILE_MAX):
+                return self._err(413, "too big")
+            if is_img:
+                c_, r_ = save_upload(self.rfile.read(ln))
+            else:
+                from urllib.parse import unquote as _uq
+                c_, r_ = save_file(self.rfile.read(ln), _uq(fname[:600]))
+            return self._send(c_, r_)
+        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            return self._err(415, "json only")
+        if ln > 64000:
+            return self._err(413, "too big")
+        try:
+            body = json.loads(self.rfile.read(ln) or b"{}")
+            assert isinstance(body, dict)
+        except Exception:
+            return self._err(400, "bad json")
+        if u.path == "/api/send":
+            s = staff_by(str(body.get("id", "")))
+            if not s:
+                return self._err(404, "no staff")
+            msg = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(body.get("text", "")).replace("\r\n", "\n")).strip()[:20000]
+            photos = [p for p in (safe_upload(x) for x in (body.get("photos") or [])[:10]) if p]
+            files = [p for p in (safe_file(x) for x in (body.get("files") or [])[:10]) if p and p.startswith(os.path.realpath(UPLOADS) + os.sep)]
+            if not msg and not photos and not files:
+                return self._err(400, "empty")
+            if photos or files:
+                msg = (msg + "\n" if msg else ("사진을 봐 주세요.\n" if photos else "파일을 봐 주세요.\n")) + \
+                    "\n".join([f"(사진: {p})" for p in photos] + [f"(파일: {p})" for p in files])
+            queued = enqueue(s["id"], msg)
+            return self._send(200, {"ok": True, "queued": queued})
+        if u.path == "/api/staff/add":   # 화면에서 바로 만들기(비서에게 말해서 만드는 것과 같은 결과)
+            if len(staff_load()) >= MAX_STAFF:
+                return self._err(409, f"직원은 {MAX_STAFF}명까지 둘 수 있어요")
+            sid = "s" + secrets.token_hex(3)
+            body_ = "\n".join([f"이름: {_one_line(body.get('name'), 30)}", f"역할: {_one_line(body.get('role'), 60)}",
+                                f"말투: {_one_line(body.get('tone'), 60)}", "얼굴: ", "종류: 일반"]) + "\n"
+            fd = os.open(os.path.join(TEAM, sid + ".md"), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(body_)
+            return self._send(200, {"ok": True, "id": sid})
+        if u.path == "/api/staff/del":
+            sid = str(body.get("id", ""))
+            st = staff_by(sid)
+            if not st:
+                return self._err(404, "no staff")
+            if sid in ("secretary", "security"):
+                return self._err(409, "비서와 보안은 기본 직원이라 내보낼 수 없어요")
+            if sid in BUSY:
+                return self._err(409, "답하는 중이에요. 끝나고 다시 해 주세요")
+            os.makedirs(ARCHIVE, mode=0o700, exist_ok=True)
+            os.replace(os.path.join(TEAM, sid + ".md"), os.path.join(ARCHIVE, f"{sid}-{time.strftime('%m%d-%H%M')}.md"))
+            return self._send(200, {"ok": True})
+        return self._err(404, "not found")
+
+
+def up():
+    import urllib.request
+    try:
+        urllib.request.urlopen(f"http://{HOST}:{PORT}/api/staff", timeout=1)
+        return True
+    except Exception as e:
+        return "401" in str(e)
+
+
+def main():
+    global TOKEN
+    if len(sys.argv) > 1 and sys.argv[1] == "url":   # one-time local login link (10 min, single use) — never paste it into chats
+        os.makedirs(CT, mode=0o700, exist_ok=True)
+        print(f"http://127.0.0.1:{PORT}/?t={nonce_new()}")
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "keep":
+        import fcntl
+        os.makedirs(TDIR, mode=0o700, exist_ok=True)
+        fh = open(TDIR + "/keep.lock", "w")
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return
+        while True:
+            if not up():
+                subprocess.run([sys.argv[0]], stdout=subprocess.DEVNULL, stderr=open(CT + "/server.log", "a"))
+            time.sleep(2)
+    for d in (CT, CT + "/ui", UPLOADS, TEAM, UI, UI + "/previews", UI + "/avatars", WORK + "/tmp"):
+        os.makedirs(d, mode=0o700, exist_ok=True)
+    for sid, kind in (("secretary", "비서"), ("security", "보안")):   # two default staff; the user names them in the first chat
+        pf = os.path.join(TEAM, sid + ".md")
+        if not os.path.exists(pf):
+            fd = os.open(pf, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(f"이름: \n역할: {'팀 비서 — 하고 싶은 일 정리, 필요한 직원 만들기, 화면 고르기' if kind == '비서' else '팀 보안 — 팀 폴더 안 파일 살피기'}\n말투: \n얼굴: \n종류: {kind}\n")
+    code_init()
+    TOKEN = token()
+    threading.Thread(target=rotate_loop, daemon=True).start()
+    srv = ThreadingHTTPServer((HOST, PORT), H)
+    srv.daemon_threads = True
+    log(f"crewers: http://{HOST}:{PORT}  (login URL: crewers-server url)")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

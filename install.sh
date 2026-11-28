@@ -1,0 +1,133 @@
+#!/bin/bash
+# crewers installer — one run sets up a private, local-only team of Claude Code agents.
+# Usage:  ./install.sh            (installs to ~/crewers)
+#         CREWERS_HOME=~/myteam ./install.sh
+set -euo pipefail
+umask 077
+
+SRC="$(cd "$(dirname "$0")" && pwd)"
+CK="${CREWERS_HOME:-$HOME/crewers}"
+CK="$(python3 -c 'import os,sys;print(os.path.realpath(os.path.expanduser(sys.argv[1])))' "$CK")"
+PORT="${CREWERS_PORT:-8750}"
+
+say() { printf '\n== %s\n' "$*"; }
+die() { printf 'crewers: %s\n' "$*" >&2; exit 1; }
+
+# 0. requirements
+[ "$(uname)" = "Darwin" ] || die "macOS only for now (the sandbox uses macOS Seatbelt)."
+command -v python3 >/dev/null || die "python3 is required."
+command -v claude >/dev/null || die "Claude Code is required: https://code.claude.com (install it, then run this again)."
+case "$CK" in "$HOME"/*) ;; *) die "CREWERS_HOME must be inside your home folder.";; esac
+case "${CK#"$HOME"/}" in */*) die "CREWERS_HOME must be directly inside your home folder (e.g. ~/crewers), not deeper.";; esac
+[ "$CK" != "$HOME" ] || die "CREWERS_HOME cannot be your home folder itself."
+
+say "Installing to $CK"
+mkdir -p "$CK"/{server/ui,work/.claude,work/team,work/ui/previews,work/ui/avatars,work/uploads,work/tmp,.claude-home}
+chmod 700 "$CK"
+
+# 1. server and hook live in <home>/server — the crew can neither read nor edit them
+install -m 700 "$SRC/server/crewers-server" "$CK/server/crewers-server"
+install -m 700 "$SRC/server/guard" "$CK/server/guard"
+install -m 600 "$SRC/server/qr.swift" "$CK/server/qr.swift"
+install -m 600 "$SRC/ui/index.html" "$CK/server/ui/index.html"   # the page lives with the server; staff cannot edit it
+[ -f "$CK/server/deny-words.txt" ] || printf '# one word per line that the crew must never touch (company names, client IDs …)\n' > "$CK/server/deny-words.txt"
+
+# 2. team rules live in <home>/work; staff may change ui/settings.json, avatars and previews (not the page code)
+[ -f "$CK/work/CLAUDE.md" ] || install -m 600 "$SRC/claude/CLAUDE.md" "$CK/work/CLAUDE.md"
+
+# 3. Claude Code project settings: sandbox + deny rules + guard hook (written fresh every install)
+python3 - "$CK" <<'PY'
+import json, os, sys
+ck = sys.argv[1]; home = os.path.expanduser("~"); work = ck + "/work"
+top = os.path.relpath(ck, home).split(os.sep)[0]
+deny = []
+for n in sorted(os.listdir(home)):
+    if n == top:
+        continue
+    for t in ("Read", "Edit"):
+        deny += [f"{t}(/{home}/{n})", f"{t}(/{home}/{n}/**)"]
+for sub in ("server", ".claude-home"):
+    for t in ("Read", "Edit"):
+        deny.append(f"{t}(/{ck}/{sub}/**)")
+deny += ["Read(//private/tmp/**)", "Read(//tmp/**)", "Read(//private/var/folders/**)", "Read(//Users/Shared/**)",
+         "Edit(./.claude/**)", "Edit(./.mcp.json)", "WebFetch", "WebSearch",
+         "SendMessage", "ListAgents", "RemoteTrigger", "PushNotification", "Workflow", "CronCreate", "CronDelete", "CronList",
+         "ScheduleWakeup", "ReadMcpResourceTool", "ReadMcpResourceDirTool", "ListMcpResourcesTool"]
+for c in ("open", "osascript", "security", "launchctl", "defaults", "ssh", "scp", "sudo", "tailscale", "gh", "npx", "pbcopy", "pbpaste", "screencapture", "cmux", "herdr", "aside"):
+    deny.append(f"Bash({c}:*)")
+s = {
+    "env": {"CLAUDE_CODE_TMPDIR": work + "/tmp"},
+    "disableClaudeAiConnectors": True,
+    "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": f'CREWERS_HOME="{ck}" "{ck}/server/guard"'}]}]},
+    "permissions": {"defaultMode": "acceptEdits", "disableBypassPermissionsMode": "disable", "disableAutoMode": "disable",
+                    "blockWritesOutsideWorkingDirectories": True, "deny": deny},
+    "sandbox": {"enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False,
+                "filesystem": {"denyRead": ["~/", "/private/tmp", "/tmp", "/private/var/folders", "/Users/Shared"],
+                               "allowRead": ["."], "denyWrite": ["./.claude", "./.mcp.json"]},
+                "network": {"allowedDomains": [], "allowLocalBinding": False, "allowUnixSockets": [], "allowAllUnixSockets": False}},
+}
+p = work + "/.claude/settings.json"
+json.dump(s, open(p, "w"), ensure_ascii=False, indent=2); os.chmod(p, 0o600)
+# trust the work folder in the crew's own Claude config (separate from yours)
+c = ck + "/.claude-home/.claude.json"
+d = json.load(open(c)) if os.path.exists(c) else {}
+d.setdefault("projects", {}).setdefault(work, {})["hasTrustDialogAccepted"] = True
+json.dump(d, open(c, "w"), indent=2); os.chmod(c, 0o600)
+print(f"settings: {len(deny)} deny rules, sandbox on, guard hook on")
+PY
+
+# 4. the crew signs in to Claude once, in its own config folder (your ~/.claude is not shared)
+if [ "${CREWERS_SKIP_LOGIN:-}" = 1 ]; then
+  say "Skipping the crew's Claude sign-in (run: CLAUDE_CONFIG_DIR=\"$CK/.claude-home\" claude auth login)"
+elif CLAUDE_CONFIG_DIR="$CK/.claude-home" claude auth status 2>/dev/null | grep -q '"loggedIn": *true'; then
+  say "Claude sign-in for the crew: already done"
+else
+  say "Sign in to Claude for the crew (opens your browser once)"
+  CLAUDE_CONFIG_DIR="$CK/.claude-home" claude auth login || die "sign-in did not finish — run ./install.sh again."
+fi
+
+# 5. phone access (optional but recommended): Tailscale Serve inside your own tailnet — never Funnel
+TS="$(command -v tailscale || true)"; [ -z "$TS" ] && [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ] && TS=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+PHONE="${CREWERS_PHONE:-}"
+if [ -z "$PHONE" ]; then printf '\nUse it from your phone too? · 폰에서도 쓸래요? [Y/n] '; read -r a || a=n; case "$a" in n|N|no) PHONE=0;; *) PHONE=1;; esac; fi
+if [ "$PHONE" = 1 ]; then
+  if [ -z "$TS" ] || ! "$TS" status >/dev/null 2>&1; then
+    cat <<EOF
+
+Phone access needs Tailscale (free for personal use):
+  1) Mac:   install Tailscale from the App Store, open it, sign in
+  2) Phone: install Tailscale from the App Store / Play Store, sign in with the SAME account
+  3) Run ./install.sh again
+폰 접속에는 Tailscale이 필요해요: 맥·폰에 깔고 같은 계정으로 로그인한 뒤 ./install.sh 를 다시 실행해 주세요.
+EOF
+  else
+    if "$TS" funnel status 2>/dev/null | grep -qi "funnel on"; then die "Tailscale Funnel (public internet) is ON on this Mac. Turn it off first: tailscale funnel reset"; fi
+    INFO="$("$TS" status --json | python3 -c 'import json,sys;d=json.load(sys.stdin);s=d["Self"];u=(d.get("User") or {}).get(str(s["UserID"]),{});print(s["DNSName"].rstrip("."), u.get("LoginName",""))')"
+    DNS="${INFO% *}"; OWNER="${INFO#* }"
+    [ -n "$DNS" ] && [ -n "$OWNER" ] || die "could not read this Mac's Tailscale name/login."
+    printf '\nOnly this Tailscale account will get in from outside · 바깥에서는 이 계정만 들어와요:\n  %s\nCorrect? · 맞아요? [Y/n] ' "$OWNER"; read -r a || a=y
+    case "$a" in n|N|no) die "Sign Tailscale in with your own account, then run ./install.sh again.";; esac
+    if "$TS" serve status 2>/dev/null | grep -q ":8443" && ! "$TS" serve status 2>/dev/null | grep -q "127.0.0.1:$PORT"; then die "port 8443 of tailscale serve is already used by something else."; fi
+    "$TS" serve --bg --https=8443 "http://127.0.0.1:$PORT" >/dev/null
+    "$TS" funnel status 2>/dev/null | grep -qi "funnel on" && die "Funnel turned on unexpectedly — stopping. Run: tailscale serve --https=8443 off"
+    printf '%s\n' "$DNS:8443" > "$CK/server/public-host"; printf '%s\n' "$OWNER" > "$CK/server/owner.txt"; chmod 600 "$CK/server/public-host" "$CK/server/owner.txt"
+    [ -f "$CK/server/entry-code.txt" ] || python3 -c 'import random,sys;r=random.SystemRandom();open(sys.argv[1],"w").write("".join(r.choice("0123456789") for _ in range(8))+"\n")' "$CK/server/entry-code.txt"
+    chmod 600 "$CK/server/entry-code.txt"
+    URL="https://$DNS:8443"
+    say "Phone address · 폰 주소: $URL"
+    if xcrun --find swift >/dev/null 2>&1; then xcrun swift "$CK/server/qr.swift" "$URL" "$CK/server/qr.png" 2>/dev/null && chmod 600 "$CK/server/qr.png" || true; fi
+    cat <<EOF
+Scan the QR with your phone camera (the QR holds the address only). · 폰 카메라로 QR을 찍으세요(QR에는 주소만 들어 있어요).
+On a new device you will be asked once for this entry code · 새 기기에서 한 번 묻는 입장 번호:  $(cat "$CK/server/entry-code.txt")
+Keep it to yourself. It is stored in $CK/server/entry-code.txt (only you can read it).
+EOF
+  fi
+fi
+
+say "Done."
+cat <<EOF
+Start the server:   CREWERS_HOME="$CK" "$CK/server/crewers-server" keep &
+Open it (local):    CREWERS_HOME="$CK" "$CK/server/crewers-server" url   → open the printed link once in your browser
+Check the walls:    ./tests/run-block-tests.sh
+Phone access: see above (or docs/remote-access.md). Turn it off any time: tailscale serve --https=8443 off
+EOF
