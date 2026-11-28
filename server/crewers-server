@@ -424,6 +424,8 @@ def seen_set(key, t):
     with LOCK:
         d = seen_load()
         d[str(key)[:60]] = max(float(d.get(key, 0)), float(t))
+        if len(d) > 500:   # keep the newest 500 keys
+            d = dict(sorted(d.items(), key=lambda kv: kv[1])[-500:])
         fd = os.open(SEEN_F + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f:
             json.dump(d, f)

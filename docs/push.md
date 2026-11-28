@@ -4,7 +4,7 @@ Off by default. When on, your phone gets a short notification when a crew member
 
 ## What it needs
 
-- `pip install cryptography` for the Python that runs `crewers-server`. Without it the feature stays off and nothing else changes.
+- `pip install "cryptography>=44,<47"` for the Python that runs `crewers-server`. Without it the feature stays off and nothing else changes.
 - HTTPS. Browsers only allow push on a secure page. Use Tailscale Serve (see [remote-access.md](remote-access.md)), for example `tailscale serve --bg 8750`, and open the `https://<machine>.<tailnet>.ts.net` address on your phone.
 - iPhone/iPad: iOS 16.4 or later, and you must open the page in Safari, tap Share > **Add to Home Screen**, then open crewers from the Home Screen icon and turn notifications on there. Push does not work in a normal Safari tab.
 - Android (Chrome) and desktop browsers work from a normal tab.
