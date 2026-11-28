@@ -739,7 +739,7 @@ struct CrewersApp: App {
     @Environment(\.openWindow) var openWindow
     @AppStorage("hideNotifyText") var hideNotifyText = false
     var body: some Scene {
-        WindowGroup("crewers", id: "main") { MainView().environmentObject(m) }
+        Window("crewers", id: "main") { MainView().environmentObject(m) }
             .defaultSize(width: 1100, height: 760)
             .commands {
                 CommandGroup(after: .toolbar) {
