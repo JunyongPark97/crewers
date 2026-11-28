@@ -9,13 +9,14 @@
 <meta name="apple-mobile-web-app-title" content="crewers">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="icon" href="/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>우리 팀</title>
 <style>
 :root{--bg:#fbf6ef;--card:#fff;--ink:#2b2520;--sub:#8a7f74;--line:#ece3d8;--me:#ffe27a;--them:#fff;--acc:#e8835a;--acc-ink:#fff;--warn:#c0392b;--ok:#2e7d4f;--shadow:0 1px 3px #0000000f}
 @media (prefers-color-scheme:dark){:root{--bg:#1d1a17;--card:#2a2622;--ink:#f3ece4;--sub:#a89c90;--line:#3a342e;--me:#c9a227;--them:#2f2a25;--acc:#e8835a;--acc-ink:#1d1a17;--warn:#ff7b6b;--ok:#6fcf97;--shadow:none}}
 *{box-sizing:border-box}
 .ex{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}.ex button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:14px}
-.hs{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 12px;font-size:14px}.hs span{flex:1}.hs button{border:0;background:none;color:var(--sub);font-size:18px}
+.hs{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 12px;font-size:14px}.hs span{flex:1}.hs button{border:0;background:none;color:var(--sub);font-size:18px}.hs .ins{background:var(--acc);color:var(--acc-ink);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;flex:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;cursor:pointer}
 a{color:inherit}
@@ -585,15 +586,27 @@ function openAdd(n, r) {
   if (n) { $("#fName").value = n; $("#fRole").value = r; }
   sheet("#sAdd", true); setTimeout(() => $(n ? "#mk" : "#fName").focus(), 50);
 }
+// Android/Chrome: keep the browser's install offer and show our own 'Install' button in the tip card. iPhone has no such event: Share → Add to Home Screen.
+let INSTALL = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); INSTALL = e; const o = document.querySelector(".hs"); if (o) { const n = homeTip(); if (n) o.replaceWith(n); } });
+window.addEventListener("appinstalled", () => { INSTALL = null; const o = document.querySelector(".hs"); if (o) o.remove(); });
 function homeTip() {
   const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
   if (standalone || !phone || LS.get("hsTip") === "x") return null;
   const ios = /iPhone|iPad/i.test(navigator.userAgent);
-  const t = LANG === "en"
-    ? (ios ? "Tip: tap Share → Add to Home Screen to open it like an app." : "Tip: tap ⋮ → Add to Home screen to open it like an app.")
-    : (ios ? "공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 열려요." : "⋮ → '홈 화면에 추가'를 누르면 앱처럼 열려요.");
-  const d = el("div", "hs"); d.append(el("span", null, "📲 " + t)); const x = el("button", null, "×"); x.type = "button"; x.setAttribute("aria-label", "close");
+  const t = ios ? (LANG === "en" ? "Tip: tap Share → Add to Home Screen to open it like an app." : "공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 열려요.")
+    : INSTALL ? (LANG === "en" ? "Install crewers to open it like an app." : "crewers를 설치하면 앱처럼 열려요.")
+    : (LANG === "en" ? "Tip: tap ⋮ → Add to Home screen to open it like an app." : "⋮ → '홈 화면에 추가'를 누르면 앱처럼 열려요.");
+  const d = el("div", "hs"); d.append(el("span", null, "📲 " + t));
+  if (!ios && INSTALL) {
+    const ib = el("button", "ins", LANG === "en" ? "Install" : "설치"); ib.type = "button";
+    ib.onclick = async () => { const ev = INSTALL; if (!ev) return; INSTALL = null; ib.disabled = true;
+      try { await ev.prompt(); const c = await ev.userChoice; if (c && c.outcome === "accepted") { d.remove(); return; } } catch (e) {}
+      const n = homeTip(); if (n) d.replaceWith(n); };   // dismissed: the event is spent, fall back to the ⋮ tip
+    d.append(ib);
+  }
+  const x = el("button", null, "×"); x.type = "button"; x.setAttribute("aria-label", "close");
   x.onclick = () => { LS.set("hsTip", "x"); d.remove(); }; d.append(x); return d;
 }
 

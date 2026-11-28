@@ -1,5 +1,6 @@
 #!/bin/bash
 # Build dist/crewers.app and dist/crewers.dmg (unsigned unless CREWERS_SIGN_ID is set).
+# The app has a Dock icon and its own chat window (WKWebView on 127.0.0.1), plus the menu bar item.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"; OUT="$ROOT/dist"; APP="$OUT/crewers.app"
@@ -35,7 +36,8 @@ cat > "$APP/Contents/Info.plist" <<PL
   <key>CFBundleShortVersionString</key><string>${VER#v}</string>
   <key>CFBundleVersion</key><string>${VER#v}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSUIElement</key><true/>
+  <key>LSFileQuarantineEnabled</key><true/>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PL
@@ -49,4 +51,5 @@ fi
 # dmg: the app + an Applications shortcut to drag onto
 mkdir -p "$OUT/dmg"; cp -R "$APP" "$OUT/dmg/"; ln -s /Applications "$OUT/dmg/Applications"
 hdiutil create -quiet -volname crewers -srcfolder "$OUT/dmg" -ov -format UDZO "$OUT/crewers.dmg"; rm -rf "$OUT/dmg"
+
 echo "built: $APP"; echo "built: $OUT/crewers.dmg ($(du -h "$OUT/crewers.dmg" | cut -f1))"
