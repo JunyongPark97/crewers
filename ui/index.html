@@ -258,7 +258,7 @@ async function openRoom(id) {
   $("#tx").value = LS.get("draft-" + id, ""); grow();
   ST.newFrom = ST.seen[id] || 0;
   await loadChat(true);
-  clearInterval(ST.timer); ST.timer = setInterval(() => { if (!document.hidden) loadChat(false); }, 2000);
+  clearInterval(ST.timer); ST.tick = 0; ST.timer = setInterval(() => { ST.tick++; if (!document.hidden && (ST.fast || ST.tick % 4 === 0)) loadChat(false); }, 500);
 }
 function leaveRoom() { saveDraft(); markSeen(); ST.cur = null; clearInterval(ST.timer); head(); loadList(); }
 function saveDraft() { if (ST.cur) LS.set("draft-" + ST.cur, $("#tx").value); }
@@ -268,7 +268,7 @@ async function loadChat(first, keepTop) {
   if (!ST.cur) return;
   let d; try { d = await api("/api/chat?id=" + encodeURIComponent(ST.cur) + "&n=" + ST.n); } catch (e) { return toast(e.message); }
   const last = d.items[d.items.length - 1];
-  const sig = d.items.length + ":" + (last ? last.t + (last.text || "").length : 0) + ":" + d.busy + ":" + ST.pending.length + ":" + ST.n;
+  const sig = d.items.length + ":" + (last ? last.t + (last.text || "").length : 0) + ":" + d.busy + ":" + ST.pending.length + ":" + ST.n + ":" + (d.partial || "").length;
   if (sig === ST.sig) return; ST.sig = sig;
   const m = $("#main"); const atEnd = first || m.scrollHeight - m.scrollTop - m.clientHeight < 80; const oldH = m.scrollHeight, oldTop = m.scrollTop;
   const log = el("div", "log");
@@ -297,7 +297,9 @@ async function loadChat(first, keepTop) {
     else w.append(el("div", "tm", "보내는 중…"));
     log.append(w);
   }
-  if (d.busy) { const t = el("div", "typing"); t.append(document.createTextNode("답을 쓰는 중 ")); t.append(el("i", null, "●●●")); log.append(t); }
+  if (d.busy && d.partial) { const w = el("div", "msg them"); const b = el("div", "b"); richText(b, d.partial.replace(/\[그림:[^\]\n]*$/, "").replace(/\*\*([^*\n]*)$/, "$1")); b.append(el("i", "typing", " ●●●")); w.append(b); log.append(w); }
+  else if (d.busy) { const t = el("div", "typing"); t.append(document.createTextNode("답을 쓰는 중 ")); t.append(el("i", null, "●●●")); log.append(t); }
+  ST.fast = !!d.busy;
   const tb = el("button", null, ""); tb.id = "tobot"; tb.type = "button"; tb.onclick = () => { m.scrollTop = m.scrollHeight; tb.classList.remove("on"); };
   const grewNew = !first && d.items.length > ST.lastCount && last && last.k === "them";
   ST.lastCount = d.items.length;
@@ -320,7 +322,7 @@ async function sendMsg() {
 async function deliver(p) {
   try {
     await post("/api/send", { id: p.id, text: p.text, photos: p.atts.filter(a => a.img).map(a => a.path), files: p.atts.filter(a => !a.img).map(a => a.path) });
-    ST.pending = ST.pending.filter(q => q !== p);
+    ST.pending = ST.pending.filter(q => q !== p); ST.fast = true;
   } catch (e) { p.fail = true; toast("못 보냈어요: " + e.message); }
   ST.sig = ""; if (p.id === ST.cur) loadChat(true); loadList();
 }
