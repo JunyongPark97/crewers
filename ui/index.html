@@ -102,7 +102,7 @@ body.T-kakao{--bg:#abc1d1;--card:#fff;--ink:#191919;--sub:#556677;--line:#a9bdd0
 body.T-kakao .b{border-radius:4px 14px 14px 14px;border:0!important}body.T-kakao .me .b{border-radius:14px 4px 14px 14px}
 body.T-whatsapp{--bg:#efeae2;--card:#fff;--ink:#111b21;--sub:#667781;--line:#e2ddd5;--me:#d9fdd3;--me-ink:#111b21;--them:#fff;--acc:#00a884;--acc-ink:#fff;--head:#008069;--head-ink:#fff;--shadow:0 1px .5px #0b141a21}
 body.T-whatsapp .b{border-radius:8px;border:0!important;box-shadow:var(--shadow)}body.T-whatsapp .me .b{border-top-right-radius:0}body.T-whatsapp .them .b{border-top-left-radius:0}
-body.T-discord{--bg:#313338;--card:#2b2d31;--ink:#dbdee1;--sub:#949ba4;--line:#3f4147;--me:transparent;--me-ink:#dbdee1;--them:transparent;--acc:#5865f2;--acc-ink:#fff;--head:#313338;--head-ink:#f2f3f5;--shadow:none}
+body.T-discord{--bg:#1a1a1e;--card:#2b2d31;--ink:#dbdee1;--sub:#949ba4;--line:#3f4147;--me:transparent;--me-ink:#dbdee1;--them:transparent;--acc:#5865f2;--acc-ink:#fff;--head:#313338;--head-ink:#f2f3f5;--shadow:none}
 body.T-slack{--bg:#fff;--card:#fff;--ink:#1d1c1d;--sub:#616061;--line:#e8e8e8;--me:transparent;--me-ink:#1d1c1d;--them:transparent;--acc:#007a5a;--acc-ink:#fff;--head:#4a154b;--head-ink:#fff;--shadow:none}
 body.T-discord .msg,body.T-slack .msg{align-self:stretch!important;align-items:flex-start!important;max-width:100%}
 body.T-discord .b,body.T-slack .b{border:0!important;padding:2px 0!important;border-radius:0!important}
@@ -198,6 +198,136 @@ body.T-whatsapp footer.empty #go{display:none}
 body.T-whatsapp #emo{min-width:30px;min-height:30px;padding:3px;color:#0a0a0a;display:grid;place-items:center;flex:none}
 body.T-whatsapp #emo .ico{width:22px;height:22px;stroke-width:1.6}
 body.T-whatsapp .emop{background:#fff;border:1px solid #e0e0e0;border-radius:14px;margin:0 0 8px}body.T-whatsapp footer:not(.empty) #cam{display:none}
+/* shared bits for the LINE/Slack/Discord/Telegram-style skins (11-28, skin-spec-4-1128) */
+.me-av{background:var(--acc)!important;color:var(--acc-ink)!important;font-weight:700;font-size:15px!important}
+.rh{display:flex;align-items:baseline;gap:8px;min-width:0}.rh .rn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rh .rt{white-space:nowrap}
+/* LINE-style */
+body.T-line{--bg:#8cabd8;--head:#8cabd8;--me:#79e278;--them:#fff;--ink:#000}
+body.T-line header{border-bottom:0;padding:calc(4px + env(safe-area-inset-top)) 10px 4px 8px;min-height:46px;gap:6px}
+body.T-line #back:not([hidden]){min-width:32px;width:32px;padding:0;display:grid;place-items:center;color:#000}body.T-line #back .ico{width:22px;height:22px;stroke-width:2}
+body.T-line header h1{font-size:18px;font-weight:700;color:#000}
+body.T-line #more:not([hidden]){color:#000}
+body.T-line .day{background:#0000001f;color:#fff;border-radius:999px;padding:4px 12px;font-size:12px;margin:12px 0 7px}
+body.T-line .log{gap:8px;padding:6px 10px 12px 9px}
+body.T-line .msg.first{margin-top:8px}
+body.T-line .msg{max-width:88%}
+body.T-line .msg.them{display:grid;grid-template-columns:29px auto;column-gap:7px;justify-items:start}
+body.T-line .msg.them .mav{display:grid;grid-row:1/span 3;width:29px;height:29px;border-radius:50%;font-size:16px;border:0;background:#fff;margin-top:-5px}
+body.T-line .msg.them .mav.cont{visibility:hidden;height:0}
+body.T-line .msg.them .who{margin:0 0 3px;color:#2f3e55;font-size:12px;line-height:14px}
+body.T-line .bl{display:flex;align-items:flex-end;gap:7px;max-width:100%}body.T-line .me .bl{flex-direction:row-reverse}
+body.T-line .tmc{display:flex;flex-direction:column;align-items:flex-start;flex:none;margin-bottom:4px}body.T-line .me .tmc{align-items:flex-end}
+body.T-line .bl .tm{margin:0;white-space:nowrap;font-size:10px;line-height:12px;color:#5b6b83}
+body.T-line .un{font-size:10px;line-height:12px;color:#5b6b83}
+body.T-line .b{position:relative;border-radius:18px;padding:8px 15px;font-size:17px;line-height:21px;color:#000;box-shadow:none;max-width:230px}
+body.T-line .b.tail::before{content:"";position:absolute;top:0;width:12px;height:10px;background:var(--them);-webkit-mask:var(--ltail) no-repeat center/100% 100%;mask:var(--ltail) no-repeat center/100% 100%}
+body.T-line .them .b.tail::before{left:-3px}body.T-line .me .b.tail::before{right:-3px;background:var(--me);transform:scaleX(-1)}
+body.T-line .them .b.tail{border-top-left-radius:6px}body.T-line .me .b.tail{border-top-right-radius:6px}
+body.T-line{--ltail:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M12 0H1.2C.4 0 0 .9.6 1.5L12 10z'/%3E%3C/svg%3E")}
+body.T-line footer{background:#fff;border-top:0;padding:9px 8px calc(9px + env(safe-area-inset-bottom))}
+body.T-line .row{align-items:center;gap:4px}
+body.T-line #pic,body.T-line #cam{color:#000;min-width:38px;min-height:36px;padding:6px;display:grid;place-items:center}body.T-line #pic .ico,body.T-line #cam .ico{width:23px;height:23px;stroke-width:1.6}
+body.T-line .inp{background:#f5f5f5;border-radius:18px;min-height:36px;padding:0 6px 0 12px;align-items:center}
+body.T-line .inp textarea{background:transparent;border:0;padding:7px 0;min-height:36px;font-size:15px;line-height:21px;outline:0}body.T-line .inp textarea::placeholder{color:#c3c3c3}
+body.T-line #emo{min-width:28px;min-height:28px;padding:2px;color:#6f6f6f;display:grid;place-items:center;flex:none}body.T-line #emo .ico{width:21px;height:21px;stroke-width:1.6}
+body.T-line #go{width:36px;height:36px;min-width:36px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;background:none;color:#06c755}body.T-line #go .ico{width:24px;height:24px}
+body.T-line footer.empty #go{display:none}
+body.T-line .emop{background:#fff;border:1px solid #e6e6e6;border-radius:14px;margin:0 0 8px}
+/* Slack-style (iOS light) */
+body.T-slack{--bg:#fff;--head:#fff;--head-ink:#1d1c1d;--ink:#1d1c1d;--sub:#616161;--acc:#007a5a;--acc-ink:#fff}
+body.T-slack header{border-bottom:1px solid #e6e6e6;min-height:54px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px 10px;gap:8px}
+body.T-slack #back:not([hidden]){min-width:32px;width:32px;padding:0;display:grid;place-items:center;color:#1d1c1d}body.T-slack #back .ico{width:22px;height:22px;stroke-width:2}
+body.T-slack header h1{font-size:18px;font-weight:800;color:#1d1c1d}
+body.T-slack #more:not([hidden]){color:#1d1c1d}
+body.T-slack .log{gap:0;padding:4px 16px 12px}
+body.T-slack .msg,body.T-discord .msg{display:grid!important;grid-template-columns:36px minmax(0,1fr);column-gap:12px;align-items:start!important;justify-items:start}
+body.T-slack .msg>*:not(.mav),body.T-discord .msg>*:not(.mav){grid-column:2}
+body.T-slack .msg .mav,body.T-discord .msg .mav{display:grid;grid-column:1;grid-row:1/span 4;width:36px;height:36px;font-size:20px;border:0}
+body.T-slack .msg .mav{border-radius:8px;background:#f2f2f2}
+body.T-slack .msg .mav.cont,body.T-discord .msg .mav.cont{visibility:hidden;height:0}
+body.T-slack .msg.first{margin-top:16px}body.T-slack .msg:not(.first){margin-top:3px}
+body.T-slack .rn{font-size:17px;font-weight:800;color:#1d1c1d;line-height:22px}body.T-slack .rt{font-size:13px;color:#616161}
+body.T-slack .b{font-size:17px!important;line-height:23px;color:#1d1c1d;background:none!important}
+body.T-slack .log{overflow:clip}
+body.T-slack .day{align-self:center;position:relative;margin:18px 0 2px;font-size:13px;font-weight:700;line-height:18px;color:#1d1c1d;background:#fff;border:1px solid #dddddd;border-radius:24px;padding:3px 12px}
+body.T-slack .day::before{content:"";position:absolute;left:-100vw;right:-100vw;top:50%;border-top:1px solid #dddddd;z-index:-1}
+body.T-slack footer{background:#fff;border-top:1px solid #e2e2e2;border-radius:16px 16px 0 0;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+body.T-slack .row{align-items:center;gap:10px}
+body.T-slack #pic{width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:50%;background:#f2f2f2;color:#5d5d5d;display:grid;place-items:center;flex:none}body.T-slack #pic .ico{width:19px;height:19px;stroke-width:2}
+body.T-slack .inp{background:transparent;align-items:center}
+body.T-slack .inp textarea{background:transparent;border:0;padding:6px 0;min-height:36px;font-size:17px;line-height:23px;outline:0}body.T-slack .inp textarea::placeholder{color:#616161}
+body.T-slack #emo{min-width:32px;min-height:32px;padding:4px;color:#616161;display:grid;place-items:center;flex:none}body.T-slack #emo .ico{width:22px;height:22px;stroke-width:1.7}
+body.T-slack #go{width:34px;height:34px;min-width:34px;padding:0;border-radius:8px;display:grid;place-items:center;flex:none;background:#007a5a;color:#fff}body.T-slack #go .ico{width:18px;height:18px}
+body.T-slack footer.empty #go{display:none}
+body.T-slack .emop{background:#fff;border:1px solid #e2e2e2;border-radius:12px;margin:0 0 8px}
+/* Telegram-style (iOS light) */
+body.T-telegram{--bg:#a8c59a;--head:transparent;--head-ink:#000;--ink:#000;--sub:#7b7b7b;--me:#e1ffc7;--them:#fff;--acc:#3e88f7;--acc-ink:#fff;--line:#cfd8c4;--card:#fff;--shadow:0 1px .5px #00000021}
+body.T-telegram .app{background:radial-gradient(circle at 0 0,#dbddbb 0,transparent 60%),radial-gradient(circle at 100% 0,#6ba587 0,transparent 60%),radial-gradient(circle at 0 100%,#d5d88d 0,transparent 60%),radial-gradient(circle at 100% 100%,#88b884 0,transparent 60%),#a8c59a}
+body.T-telegram main{background:var(--tpat) repeat 0 0/150px 150px}
+body.T-telegram{--tpat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150' fill='none' stroke='%23000' stroke-opacity='.09' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 22l10-6 10 6v12H18zM70 14c6 0 10 4 10 10s-10 14-10 14-10-8-10-14 4-10 10-10zM112 30l18-10M121 16l4 18M20 84a10 10 0 1 0 20 0 10 10 0 1 0-20 0M78 78h22l-4 16H82zM124 76l6 10 10 2-8 7 2 10-10-5-10 5 2-10-8-7 10-2zM28 128c6-8 14-8 20 0M84 122l14 14M98 122l-14 14M126 126h16'/%3E%3C/svg%3E")}
+body.T-telegram header{border-bottom:0;background:transparent;min-height:56px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;gap:0;justify-content:space-between}
+body.T-telegram #back:not([hidden]),body.T-telegram #more:not([hidden]){width:40px;height:40px;min-width:40px;padding:0;border-radius:50%;background:#ffffffbf;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);display:grid;place-items:center;color:#000;box-shadow:0 1px 2px #0000001a}
+body.T-telegram #back .ico{width:22px;height:22px;stroke-width:2.2}
+body.T-telegram #more:not([hidden]){margin-left:auto;overflow:hidden}body.T-telegram #more .av{width:38px;height:38px;border:0;font-size:20px;background:#dfe5e7}
+body.T-telegram header .htx{position:absolute;left:50%;transform:translateX(-50%);max-width:calc(100% - 128px);background:#ffffffbf;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:20px;padding:3px 16px;text-align:center;flex:none;box-shadow:0 1px 2px #0000001a}
+body.T-telegram header h1{font-size:17px;font-weight:600;line-height:20px;color:#000;text-align:center}
+body.T-telegram #hsub{font-size:13px;line-height:16px;color:#7b7b7b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.T-telegram #hsub.on{color:#007aff}
+body.T-telegram .hav.on{display:grid;width:40px;height:40px;font-size:20px;border:0;margin-left:auto;background:#dfe5e7}
+body.T-telegram .day{background:#00000033;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;border-radius:10px;padding:2px 8px;font-size:13px;font-weight:500;line-height:16px;margin:10px 0 8px}
+body.T-telegram .log{gap:2px;padding:6px 8px 12px}
+body.T-telegram .msg{max-width:75%}body.T-telegram .msg.first{margin-top:6px}
+body.T-telegram .msg.me{margin-right:6px}body.T-telegram .msg.them{margin-left:6px}
+body.T-telegram .b{position:relative;border:0!important;border-radius:18px;padding:6px 10px 6px 11px;font-size:17px;line-height:22px;color:#000;box-shadow:var(--shadow)}
+body.T-telegram .me .b{border-top-right-radius:18px;border-bottom-right-radius:6px}body.T-telegram .them .b{border-top-left-radius:18px;border-bottom-left-radius:6px}
+body.T-telegram .me .b.tail{border-top-right-radius:18px}body.T-telegram .them .b.tail{border-top-left-radius:18px}
+body.T-telegram .bl .tm{display:none}
+body.T-telegram .b.tl::after{content:"";position:absolute;bottom:0;width:9px;height:13px;-webkit-mask:var(--wtail2) no-repeat center/100% 100%;mask:var(--wtail2) no-repeat center/100% 100%}
+body.T-telegram .them .b.tl{border-bottom-left-radius:5px}body.T-telegram .them .b.tl::after{left:-6px;background:var(--them);transform:scaleX(-1)}
+body.T-telegram .me .b.tl{border-bottom-right-radius:5px}body.T-telegram .me .b.tl::after{right:-6px;background:var(--me)}
+body.T-telegram{--wtail2:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 13'%3E%3Cpath d='M0 0v13h9C6 12.4 3.4 10.6 2.6 7.6 2.1 5.6 2 3 2 0z'/%3E%3C/svg%3E")}
+body.T-telegram.R .msg.them{display:grid;grid-template-columns:34px auto;column-gap:4px;align-items:end;justify-items:start;margin-left:0;max-width:calc(75% + 38px)}
+body.T-telegram.R .msg.them .mav{display:grid;grid-column:1;grid-row:1/span 3;align-self:end;width:34px;height:34px;font-size:18px;border:0;background:#dfe5e7}
+body.T-telegram.R .msg.them .mav.cont{visibility:hidden}
+body.T-telegram.R .msg.them>*:not(.mav){grid-column:2}body.T-telegram.R .msg.them .b{margin-left:6px}
+body.T-telegram .wn{font-size:15px;font-weight:600;line-height:18px;margin:0 0 1px}
+body.T-telegram .tin{float:right;font-size:12px;line-height:1;color:#808080;margin:8px -2px -3px 8px;position:relative;top:2px;display:inline-flex;align-items:center;gap:3px}
+body.T-telegram .me .tin{color:#45a13dcc}
+body.T-telegram .chk{display:inline-block;width:16px;height:10px;margin:0;color:inherit}body.T-telegram .chk svg{display:block;width:16px;height:10px}
+body.T-telegram footer{background:transparent;border-top:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+body.T-telegram .row{align-items:flex-end;gap:7px}
+body.T-telegram #pic{width:38px;height:38px;min-width:38px;min-height:38px;padding:0;border-radius:50%;background:#ffffffb3;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#5c5c5c;display:grid;place-items:center;flex:none;box-shadow:0 1px 2px #0000001a}
+body.T-telegram #pic .ico{width:22px;height:22px;stroke-width:1.7}
+body.T-telegram .inp{background:#ffffffb3;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:19px;min-height:38px;padding:0 8px 0 12px;align-items:center;box-shadow:0 1px 2px #0000001a}
+body.T-telegram .inp textarea{background:transparent;border:0;padding:8px 0;min-height:38px;font-size:17px;line-height:22px;outline:0}body.T-telegram .inp textarea::placeholder{color:#8e8e93}
+body.T-telegram #emo{min-width:28px;min-height:28px;padding:2px;color:#8e8e93;display:grid;place-items:center;flex:none}body.T-telegram #emo .ico{width:22px;height:22px;stroke-width:1.6}
+body.T-telegram #go{width:38px;height:38px;min-width:38px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;background:#3e88f7;color:#fff}body.T-telegram #go .ico{width:18px;height:18px}
+body.T-telegram footer.empty #go{display:none}
+body.T-telegram .emop{background:#ffffffe6;border-radius:16px;margin:0 0 8px}
+/* Discord-style (dark) */
+body.T-discord{--bg:#1a1a1e;--head:#1a1a1e;--head-ink:#fff;--ink:#efeff1;--sub:#96979e;--line:#29292d;--card:#242429;--acc:#5865f2;--acc-ink:#fff}
+body.T-discord header{border-bottom:1px solid #29292d;min-height:60px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px 10px;gap:8px}
+body.T-discord #back:not([hidden]){min-width:32px;width:32px;padding:0;display:grid;place-items:center;color:#abacb2}body.T-discord #back .ico{width:22px;height:22px;stroke-width:2.2}
+body.T-discord header h1{font-size:18px;font-weight:800;color:#fff;line-height:22px}body.T-discord header h1 .hash,body.T-slack header h1 .hash{font-weight:500;margin-right:3px}
+body.T-discord #hsub{font-size:13px;font-weight:500;line-height:16px;color:#abacb2;display:flex;align-items:center;gap:5px}body.T-discord #hsub::before{content:"";width:6px;height:6px;border-radius:50%;background:#23a55a}
+body.T-discord #more:not([hidden]){color:#abacb2}
+body.T-discord .log{gap:0;padding:6px 16px 12px}
+body.T-discord .msg{grid-template-columns:40px minmax(0,1fr)}
+body.T-discord .msg .mav{width:40px;height:40px;border-radius:50%;background:#2b2b31;font-size:22px}
+body.T-discord .msg.first{margin-top:18px}body.T-discord .msg:not(.first){margin-top:2px}
+body.T-discord .rh{gap:5px}body.T-discord .rn{font-size:16px;font-weight:600;line-height:20px;color:#f2f3f5}body.T-discord .rt{font-size:12px;color:#96979e}
+body.T-discord .b{font-size:16px!important;line-height:20px;color:#efeff1;background:none!important}
+body.T-discord .log{overflow:clip}
+body.T-discord .day{align-self:center;position:relative;margin:16px 0 0;font-size:12px;font-weight:600;line-height:16px;color:#96979e;background:#1a1a1e;padding:0 8px;border-radius:0}
+body.T-discord .day::before{content:"";position:absolute;left:-100vw;right:-100vw;top:50%;border-top:1px solid #2e2e34;z-index:-1}
+body.T-discord footer{background:#1a1a1e;border-top:0;padding:8px 16px calc(10px + env(safe-area-inset-bottom))}
+body.T-discord .inp{background:#242429;border:1px solid #2c2c32;border-radius:16px;min-height:52px;padding:6px 8px 6px 6px;align-items:center;gap:6px}
+body.T-discord .inp textarea{background:transparent;border:0;padding:8px 0;min-height:38px;font-size:16px;line-height:22px;color:#efeff1;outline:0}body.T-discord .inp textarea::placeholder{color:#96979e}
+body.T-discord #pic{width:36px;height:36px;min-width:36px;min-height:36px;padding:0;color:#abacb2;display:grid;place-items:center;flex:none}body.T-discord #pic .ico{width:20px;height:20px;stroke-width:2}
+body.T-discord #emo{min-width:32px;min-height:32px;padding:5px;border-radius:8px;color:#abacb2;display:grid;place-items:center;flex:none}body.T-discord #emo[aria-expanded="true"]{background:#3b3b41;color:#fff}body.T-discord #emo .ico{width:20px;height:20px;stroke-width:1.8}
+body.T-discord #go{width:34px;height:34px;min-width:34px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;background:#5865f2;color:#fff}body.T-discord #go .ico{width:17px;height:17px}
+body.T-discord footer.empty #go{display:none}
+body.T-discord .emop{background:#242429;border:1px solid #2c2c32;border-radius:14px;margin:0 0 8px}body.T-discord .emop button:active{background:#3b3b41}
+body.T-slack #hsub{display:none}
 body.L-cards .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 body.L-cards .st{flex-direction:column;text-align:center}
 body.L-cards .st small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -395,26 +525,32 @@ const ICO = {
   search: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
   menu: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>',
   dots: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="stroke:none;fill:currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>',
+  tick1: '<svg viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.4 6.7 8 12.6 1.6"/></svg>',
   ticks: '<svg viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5.4 3.7 8 9.6 1.6M7 7.4l.7.6 6-6.4"/></svg>'
 };
 function skinFooter() {
   const t = ST.ui.theme || "crewers", pic = $("#pic"), go = $("#go"), cam = $("#cam"), inp = document.querySelector(".inp");
   cam.hidden = t !== "whatsapp";
   const row = document.querySelector(".row"), tx = $("#tx"), emo = $("#emo");
-  emo.hidden = t !== "kakao" && t !== "whatsapp"; if (emo.hidden) emoClose();
-  tx.placeholder = t === "kakao" && LANG === "ko" ? "메시지 입력" : T("메시지");
+  emo.hidden = t === "crewers"; if (emo.hidden) emoClose();
+  const rr = ST.mode === "room" && ST.rooms ? ST.rooms.find(x => x.id === ST.cur) : null, sv = ST.cur && !rr ? ST.list.find(x => x.id === ST.cur) : null, nm = rr ? rr.name : sv ? sv.name : "";
+  tx.placeholder = t === "kakao" && LANG === "ko" ? "메시지 입력" : t === "line" ? "Aa" : (t === "slack" || t === "discord") && nm ? (LANG === "en" ? "Message " + (rr ? "#" : "") + nm : (rr ? "#" : "") + nm + "에 메시지 보내기") : T("메시지");
   emo.innerHTML = t === "whatsapp" ? ICO.sticker : ICO.smile; emo.setAttribute("aria-label", LANG === "en" ? "Emoji" : "이모지"); $("#emop").setAttribute("aria-label", LANG === "en" ? "Emoji" : "이모지");
   go.removeAttribute("aria-label");
   if (t === "kakao") { pic.innerHTML = ICO.plus; go.innerHTML = ICO.up; go.setAttribute("aria-label", T("보내기")); inp.insertBefore(pic, tx); inp.append(emo); inp.append(go); inp.append(cam); }
   else if (t === "whatsapp") { pic.innerHTML = ICO.plus; cam.innerHTML = ICO.cam; go.innerHTML = ICO.up; go.setAttribute("aria-label", T("보내기")); row.insertBefore(pic, inp); inp.append(emo); row.append(cam); row.append(go); }
+  else if (t === "line") { pic.innerHTML = ICO.plus; cam.innerHTML = ICO.cam; cam.hidden = false; go.innerHTML = ICO.send; go.setAttribute("aria-label", T("보내기")); row.insertBefore(pic, inp); row.insertBefore(cam, inp); inp.append(emo); row.append(go); }
+  else if (t === "slack") { pic.innerHTML = ICO.plus; go.innerHTML = ICO.send; go.setAttribute("aria-label", T("보내기")); row.insertBefore(pic, inp); inp.append(emo); inp.append(cam); row.append(go); }
+  else if (t === "discord") { pic.innerHTML = ICO.plus; go.innerHTML = ICO.send; go.setAttribute("aria-label", T("보내기")); inp.insertBefore(pic, tx); inp.append(emo); inp.append(go); inp.append(cam); }
+  else if (t === "telegram") { pic.innerHTML = ICO.clip; go.innerHTML = ICO.up; go.setAttribute("aria-label", T("보내기")); row.insertBefore(pic, inp); inp.append(emo); inp.append(cam); row.append(go); }
   else { pic.textContent = "📎"; go.textContent = T("보내기"); row.insertBefore(pic, inp); inp.append(cam); row.append(go); }
-  const b = $("#back"); b.innerHTML = t === "kakao" || t === "whatsapp" ? ICO.back : "‹";
+  const b = $("#back"); b.innerHTML = t !== "crewers" ? ICO.back : "‹";
   $("#ft").classList.toggle("empty", !$("#tx").value.trim() && !ST.atts.length);
 }
 
 // ── themes ──
 const THEMES = [["crewers", "crewers", "#fbf6ef", "#ffe27a"], ["kakao", "KakaoTalk-style", "#abc1d1", "#fee500"], ["whatsapp", "WhatsApp-style", "#f5efe7", "#d0fecf"],
-  ["discord", "Discord-style", "#313338", "#5865f2"], ["slack", "Slack-style", "#4a154b", "#ffffff"], ["line", "LINE-style", "#8cabd8", "#85e249"]];
+  ["discord", "Discord-style", "#1a1a1e", "#5865f2"], ["slack", "Slack-style", "#ffffff", "#007a5a"], ["line", "LINE-style", "#8cabd8", "#79e278"], ["telegram", "Telegram-style", "#a8c59a", "#e1ffc7"]];
 async function saveTheme(p) { try { ST.ui = Object.assign(ST.ui, await post("/api/ui/theme", p)); } catch (e) { toast("못 바꿨어요"); return; } await loadUI(); drawTheme(); }
 function drawTheme() {
   const w = $("#swList"); w.textContent = "";
@@ -509,17 +645,27 @@ async function loadList() {
 }
 function head() {
   const s = ST.mode === "room" ? null : ST.list.find(x => x.id === ST.cur), r = ST.mode === "room" ? ST.rooms.find(x => x.id === ST.cur) : null;
-  const sk = ST.ui.theme, msk = sk === "kakao" || sk === "whatsapp";
-  $("#ttl").textContent = ST.cur ? (r ? (msk ? "" : "👥 ") + r.name : s ? s.name : "") : T(ST.ui.team || "우리 팀");
-  if (r && sk === "kakao") $("#ttl").append(el("span", "cnt", String((r.members || []).length + 1)));
-  if (sk === "kakao") $("#more").innerHTML = ICO.menu; else if (sk === "whatsapp") $("#more").innerHTML = ICO.dots; else $("#more").textContent = "…";   // 11-28 뚜까: 카톡 검색 아이콘 뺌(기능 없는 가짜 단추 금지)
+  const sk = ST.ui.theme || "crewers", msk = sk !== "crewers", hashT = sk === "slack" || sk === "discord", ttl = $("#ttl");
+  ttl.textContent = ST.cur ? (r ? (msk ? "" : "👥 ") + r.name : s ? s.name : "") : T(ST.ui.team || "우리 팀");
+  if (r && hashT) ttl.prepend(el("span", "hash", "#"));
+  if (r && sk === "kakao") ttl.append(el("span", "cnt", String((r.members || []).length + 1)));
+  const mo = $("#more");   // 11-28 뚜까: 기능 없는 가짜 단추 금지 — 오른쪽은 실제로 열리는 메뉴 하나만
+  if (sk === "kakao" || sk === "line") mo.innerHTML = ICO.menu; else if (sk === "whatsapp" || sk === "slack" || sk === "discord") mo.innerHTML = ICO.dots;
+  else if (sk === "telegram") { mo.textContent = ""; mo.append(r ? Object.assign(el("div", "av", "👥")) : face(s || { kind: "" })); }
+  else mo.textContent = "…";
   document.body.classList.toggle("R", ST.mode === "room" && !!ST.cur);
-  const hv = $("#hav"), hs = $("#hsub"); hv.classList.toggle("on", !!ST.cur && sk === "whatsapp"); hs.hidden = !(ST.cur && sk === "whatsapp");
-  if (ST.cur && sk === "whatsapp") {
-    hv.textContent = ""; if (s) hv.append(...face(s).childNodes); else hv.textContent = "👥";
-    hs.textContent = r ? [LANG === "en" ? "You" : "나"].concat((r.members || []).map(m => m.name)).join(", ") : s && s.busy ? (LANG === "en" ? "typing…" : "입력 중…") : (LANG === "en" ? "online" : "온라인");
+  const moHidden = !ST.cur || !!(s && (s.kind === "비서" || s.kind === "보안"));
+  const hv = $("#hav"), hs = $("#hsub"), avOn = !!ST.cur && (sk === "whatsapp" || (sk === "telegram" && moHidden));
+  hv.classList.toggle("on", avOn); hs.hidden = !(ST.cur && (sk === "whatsapp" || sk === "telegram" || (sk === "discord" && r))); hs.classList.remove("on");
+  if (avOn) { hv.textContent = ""; if (s) hv.append(...face(s).childNodes); else hv.textContent = "👥"; }
+  if (ST.cur && !hs.hidden) {
+    const n = (r && r.members || []).length + 1, busy = s && s.busy;
+    if (sk === "whatsapp") hs.textContent = r ? [LANG === "en" ? "You" : "나"].concat((r.members || []).map(m => m.name)).join(", ") : busy ? (LANG === "en" ? "typing…" : "입력 중…") : (LANG === "en" ? "online" : "온라인");
+    else if (sk === "telegram") { hs.textContent = r ? (LANG === "en" ? n + " members" : "멤버 " + n + "명") : busy ? (LANG === "en" ? "typing…" : "입력 중…") : (LANG === "en" ? "online" : "온라인"); hs.classList.toggle("on", !r); }
+    else hs.textContent = LANG === "en" ? n + " members" : "멤버 " + n + "명";
   }
-  $("#back").hidden = !ST.cur; $("#more").hidden = !ST.cur || (s && (s.kind === "비서" || s.kind === "보안")); $("#add").hidden = !!ST.cur; $("#ft").hidden = !ST.cur;
+  $("#back").hidden = !ST.cur; mo.hidden = moHidden; $("#add").hidden = !!ST.cur; $("#ft").hidden = !ST.cur;
+  try { skinFooter(); } catch (e) {}
 }
 
 // ── chat ──
@@ -550,6 +696,11 @@ async function loadChat(first, keepTop) {
   if (!d.items.length && !ST.pending.length) log.append(el("div", "empty", "인사부터 해 보세요. \"안녕\" 한마디면 돼요."));
   let newShown = false, prevT = 0, prevDay = "", prevWho = null;
   const skin = ST.ui.theme || "crewers", L = d.items;
+  const inT = skin === "whatsapp" || skin === "telegram", sideT = skin === "kakao" || skin === "line", rowS = skin === "slack" || skin === "discord";   // time inside bubble · beside bubble · message rows
+  const NAMEC = skin === "telegram" ? ["#cc5049", "#d67722", "#955cdb", "#40a920", "#309eba", "#368ad1", "#c7508b"] : ["#1f7aec", "#d0006f", "#027eb5", "#a5620f", "#6b5bd6", "#008069"];
+  const meName = LANG === "en" ? "You" : "나";
+  const hueOf = (w, pal) => pal[skin === "whatsapp" ? [...w].reduce((a, c) => a + c.codePointAt(0), 0) % pal.length : [...w].reduce((a, c) => (a * 31 + c.codePointAt(0)) >>> 0, 7) % pal.length];
+  const ROLEC = ["#e91e63", "#5865f2", "#1abc9c", "#3498db", "#e67e22", "#9b59b6"];
   const dayOf = t => { const x = new Date(t * 1000); return x.toLocaleDateString(LANG === "en" ? "en-US" : "ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long" }); };
   for (let ix = 0; ix < L.length; ix++) { const it = L[ix];
     if (it.t && dayOf(it.t) !== prevDay) { prevDay = dayOf(it.t); log.append(el("div", "day", prevDay)); prevWho = null; }
@@ -557,18 +708,19 @@ async function loadChat(first, keepTop) {
     if (!newShown && ST.newFrom && it.k === "them" && it.t > ST.newFrom) { log.append(el("div", "newline", "여기부터 새 메시지")); newShown = true; }
     const w = el("div", "msg " + it.k); const b = el("div", "b");
     const who = it.k === "them" ? (it.who || (ST.list.find(x => x.id === ST.cur) || {}).name || "") : "";
-    const first = (it.k === "me" ? "me" : who) !== prevWho; prevWho = it.k === "me" ? "me" : who;
+    const first = (it.k === "me" ? "me" : who) !== prevWho || (rowS && it.t - prevT > 420); prevWho = it.k === "me" ? "me" : who;
     const nx0 = L[ix + 1], endRun = !nx0 || nx0.k === "tool" || nx0.k !== it.k || (nx0.k === "them" && (nx0.who || who) !== who) || (nx0.t && dayOf(nx0.t) !== prevDay);
     if (first) { b.classList.add("tail"); w.classList.add("first"); } if (endRun) b.classList.add("tl");
-    if (it.k === "them") { const st = ST.list.find(x => x.name === who) || { kind: "" }; const mv = face(st); mv.classList.add("mav"); if (skin === "whatsapp" ? !endRun : !first) mv.classList.add("cont"); w.append(mv); }
-    if (it.k === "them" && first && skin === "whatsapp" && ST.mode === "room") { const wn = el("div", "wn", who); wn.style.color = ["#1f7aec", "#d0006f", "#027eb5", "#a5620f", "#6b5bd6", "#008069"][[...who].reduce((a, c) => a + c.codePointAt(0), 0) % 6]; b.append(wn); }
-    else if (it.k === "them" && first && (ST.mode === "room" || skin === "kakao")) w.append(el("div", "who", who));
+    if (it.k === "them" || rowS) { const st = it.k === "me" ? { kind: "me" } : ST.list.find(x => x.name === who) || { kind: "" }; const mv = it.k === "me" ? el("div", "av me-av", meName.slice(0, 1)) : face(st); mv.classList.add("mav"); if (inT ? !endRun : !first) mv.classList.add("cont"); w.append(mv); }
+    if (rowS && first) { const rh = el("div", "rh"); const rn = el("b", "rn", it.k === "me" ? meName : who); if (skin === "discord" && it.k === "them") rn.style.color = hueOf(who, ROLEC); const tt = hm(it.t), today = new Date(it.t * 1000).toDateString() === new Date().toDateString(); rh.append(rn, el("span", "rt", skin === "discord" && today ? (LANG === "en" ? "Today at " + tt : "오늘 " + tt) : tt)); w.append(rh); }
+    else if (it.k === "them" && first && inT && ST.mode === "room") { const wn = el("div", "wn", who); wn.style.color = hueOf(who, NAMEC); b.append(wn); }
+    else if (it.k === "them" && first && (ST.mode === "room" || sideT)) w.append(el("div", "who", who));
     const files = it.text ? richText(b, it.text) : [];
     const bl = el("div", "bl");
     if (it.text) { bl.append(b); w.append(bl); }
     const nx = L[ix + 1], lastOfMin = !nx || nx.k !== it.k || (nx.who || "") !== (it.who || "") || Math.floor((nx.t || 0) / 60) !== Math.floor((it.t || 0) / 60);
     const later = it.k === "me" && L.slice(ix + 1).some(x => x.k === "them");
-    if (skin === "whatsapp" && it.text) { const ti = el("span", "tin", hm(it.t)); if (it.k === "me") { const c = el("span", "chk" + (later ? " read" : "")); c.innerHTML = ICO.ticks; ti.append(c); } b.append(ti); }
+    if (inT && it.text) { const ti = el("span", "tin", hm(it.t)); if (it.k === "me") { const c = el("span", "chk" + (later ? " read" : "")); c.innerHTML = skin === "telegram" && !later ? ICO.tick1 : ICO.ticks; ti.append(c); } b.append(ti); }
     const atts = (it.att || []).map(a => [a.p, a.kind]).concat(files.map(p => [p, ""]));
     if (atts.length) {
       const th = el("div", "thumbs"); const chips = el("div");
@@ -576,7 +728,8 @@ async function loadChat(first, keepTop) {
       if (th.childNodes.length) w.append(th); if (chips.childNodes.length) w.append(chips);
     }
     if (skin === "kakao" && it.text && (lastOfMin || (it.k === "me" && !later))) { const c = el("div", "tmc"); if (it.k === "me" && !later) c.append(el("span", "un", "1")); if (lastOfMin) c.append(el("div", "tm", hm(it.t))); bl.append(c); }
-    else if (skin !== "whatsapp" && (it.t - prevT > 300 || it === last)) w.append(el("div", "tm", hm(it.t)));
+    else if (skin === "line" && it.text && lastOfMin) { const c = el("div", "tmc"); if (it.k === "me" && later) c.append(el("span", "un", LANG === "en" ? "Read" : "읽음")); c.append(el("div", "tm", hm(it.t))); bl.append(c); }
+    else if (!inT && !sideT && !rowS && (it.t - prevT > 300 || it === last)) w.append(el("div", "tm", hm(it.t)));
     prevT = it.t;
     log.append(w);
   }

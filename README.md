@@ -23,7 +23,7 @@ To use it from your phone as well, install Tailscale (free for personal use) on 
 
 ## Make it look like your messenger
 
-Pick a theme from **🎨 Theme**: KakaoTalk, WhatsApp, Discord, Slack or LINE style, or the default. Then change the button colour, your bubble colour and the background, or just ask your secretary ("make it dark").
+Pick a theme from **🎨 Theme**: KakaoTalk, WhatsApp, Discord, Slack, LINE or Telegram style, or the default. Then change the button colour, your bubble colour and the background, or just ask your secretary ("make it dark").
 
 <p align="center"><img src="docs/themes.png" alt="KakaoTalk-style and WhatsApp-style themes" width="600"></p>
 
@@ -66,4 +66,4 @@ It creates `~/crewers` and writes the sandbox and deny settings. It signs the ag
 
 [Phone access](docs/remote-access.md) · [Security model](docs/security.md) · [Push](docs/push.md) · [Third-party licenses](docs/third-party.md)
 
-Not affiliated with Anthropic, Kakao, Meta (WhatsApp), Discord, Slack (Salesforce) or LINE. The themes only borrow colours and bubble shapes; no logos or icons are included. Names belong to their owners. MIT license.
+Not affiliated with Anthropic, Kakao, Meta (WhatsApp), Discord, Slack (Salesforce), LINE or Telegram. The themes only borrow colours and bubble shapes; no logos or icons are included. Names belong to their owners. MIT license.
