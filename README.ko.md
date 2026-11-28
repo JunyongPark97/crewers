@@ -10,6 +10,10 @@
 
 [English](README.md) · [보안](SECURITY.md) · [문서](docs/)
 
+**맥 앱:** [crewers.dmg](https://github.com/JunyongPark97/crewers/releases/latest/download/crewers.dmg)를 받아 열고 crewers를 Applications로 끌어다 놓아요. Apple 서명·공증을 받았고, 앱 창에서 설정을 마치며, 새 버전이 나오면 앱 안에서 업데이트해요.
+
+**또는 터미널에서:**
+
 ```
 curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/install.sh | bash
 ```

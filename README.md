@@ -10,6 +10,10 @@ Talk to your AI agents in a chat app that feels like the messenger you already u
 
 [한국어](README.ko.md) · [Security](SECURITY.md) · [Docs](docs/)
 
+**Mac app:** download [crewers.dmg](https://github.com/JunyongPark97/crewers/releases/latest/download/crewers.dmg), open it and drag crewers to Applications. It is signed and notarized by Apple, sets everything up from its window, and updates itself.
+
+**Or in Terminal:**
+
 ```
 curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/install.sh | bash
 ```
