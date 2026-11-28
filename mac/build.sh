@@ -52,4 +52,12 @@ fi
 mkdir -p "$OUT/dmg"; cp -R "$APP" "$OUT/dmg/"; ln -s /Applications "$OUT/dmg/Applications"
 hdiutil create -quiet -volname crewers -srcfolder "$OUT/dmg" -ov -format UDZO "$OUT/crewers.dmg"; rm -rf "$OUT/dmg"
 
+# notarize (Apple check) when a notarytool keychain profile is given: app inside dmg is already signed;
+# sign the dmg too, submit, staple, then ask Gatekeeper.
+if [ -n "${CREWERS_SIGN_ID:-}" ] && [ -n "${CREWERS_NOTARY_PROFILE:-}" ]; then
+  codesign --force --timestamp --sign "$CREWERS_SIGN_ID" "$OUT/crewers.dmg"
+  xcrun notarytool submit "$OUT/crewers.dmg" --keychain-profile "$CREWERS_NOTARY_PROFILE" --wait
+  xcrun stapler staple "$OUT/crewers.dmg"
+  spctl -a -t open --context context:primary-signature -vv "$OUT/crewers.dmg"
+fi
 echo "built: $APP"; echo "built: $OUT/crewers.dmg ($(du -h "$OUT/crewers.dmg" | cut -f1))"
