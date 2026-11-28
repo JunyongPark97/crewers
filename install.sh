@@ -61,10 +61,12 @@ install -m 600 "$SRC/ui/index.html" "$CK/server/ui/index.html"   # the page live
 [ -f "$SRC/ui/sw.js" ] && install -m 600 "$SRC/ui/sw.js" "$CK/server/ui/sw.js"
 for f in icon-192.png icon-512.png manifest.webmanifest; do [ -f "$SRC/ui/$f" ] && install -m 600 "$SRC/ui/$f" "$CK/server/ui/$f"; done   # phone "install as app" (manifest + icons)
 [ -f "$SRC/server/push.py" ] && install -m 600 "$SRC/server/push.py" "$CK/server/push.py"   # optional phone notifications (needs: pip install cryptography)
+if [ "${CREWERS_UPDATE_ONLY:-}" != 1 ]; then   # app update skips the team files (only adds missing ones on a full install)
 [ -f "$CK/server/deny-words.txt" ] || printf '# one word per line that the crew must never touch (company names, client IDs …)\n' > "$CK/server/deny-words.txt"
 
 # 2. team rules live in <home>/work; staff may change ui/settings.json, avatars and previews (not the page code)
 [ -f "$CK/work/CLAUDE.md" ] || install -m 600 "$SRC/claude/CLAUDE.md" "$CK/work/CLAUDE.md"
+fi
 
 # 3. Claude Code project settings: sandbox + deny rules + guard hook (written fresh every install)
 python3 - "$CK" <<'PY'
@@ -106,6 +108,13 @@ d.setdefault("projects", {}).setdefault(work, {})["hasTrustDialogAccepted"] = Tr
 json.dump(d, open(c, "w"), indent=2); os.chmod(c, 0o600)
 print(f"settings: {len(deny)} deny rules, sandbox on, guard hook on")
 PY
+
+# app update (the Mac app runs this when its bundled copy is newer): new server, page, guard and Claude settings
+# (sandbox, deny rules, hook — rewritten on every install anyway), then restart the server. Sign-in, phone and team files stay.
+if [ "${CREWERS_UPDATE_ONLY:-}" = 1 ]; then
+  launchctl kickstart -k "gui/$(id -u)/io.crewers.server" >/dev/null 2>&1 || true
+  say "Updated · 새 판으로 바꿨어요"; exit 0
+fi
 
 # 4. the crew signs in to Claude once, in its own config folder (your ~/.claude is not shared)
 if [ "${CREWERS_SKIP_LOGIN:-}" = 1 ]; then

@@ -49,9 +49,15 @@ else
   codesign --force --deep --sign - "$APP"   # ad-hoc: runs locally; Gatekeeper still warns on other Macs until notarized
 fi
 
-# dmg: the app + an Applications shortcut to drag onto
-mkdir -p "$OUT/dmg"; cp -R "$APP" "$OUT/dmg/"; ln -s /Applications "$OUT/dmg/Applications"
-hdiutil create -quiet -volname crewers -srcfolder "$OUT/dmg" -ov -format UDZO "$OUT/crewers.dmg"; rm -rf "$OUT/dmg"
+# dmg: the app + an Applications shortcut to drag onto. With dmgbuild (pip install dmgbuild) the window has a fixed
+# layout and a "drag it over" background; without it, a plain window.
+DMGB="${DMGBUILD:-$(command -v dmgbuild || true)}"
+if [ -n "$DMGB" ]; then
+  "$DMGB" -s mac/dmg-settings.py -D app="$APP" crewers "$OUT/crewers.dmg" >/dev/null
+else
+  mkdir -p "$OUT/dmg"; cp -R "$APP" "$OUT/dmg/"; ln -s /Applications "$OUT/dmg/Applications"
+  hdiutil create -quiet -volname crewers -srcfolder "$OUT/dmg" -ov -format UDZO "$OUT/crewers.dmg"; rm -rf "$OUT/dmg"
+fi
 
 # notarize (Apple check) when a notarytool keychain profile is given: app inside dmg is already signed;
 # sign the dmg too, submit, staple, then ask Gatekeeper.

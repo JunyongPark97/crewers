@@ -883,7 +883,7 @@ class H(BaseHTTPRequestHandler):
             if not self._authed():
                 return self._send(403, "Not signed in. On this Mac run: crewers-server url\n로그인이 안 됐어요. 이 맥에서 crewers-server url 을 실행해 나온 주소를 여세요.".encode(), "text/plain; charset=utf-8")
             try:
-                return self._send(200, open(PAGE, "rb").read(), "text/html; charset=utf-8")
+                return self._send(200, open(PAGE, "rb").read(), "text/html; charset=utf-8", {"Cache-Control": "no-store"})   # a new app version shows right away
             except OSError:
                 return self._err(500, "no page")
         if u.path in ("/icon.png", "/icon-192.png", "/icon-512.png"):   # home-screen icons (no secrets; Host/Origin checks still apply)

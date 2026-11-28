@@ -102,6 +102,20 @@ final class Model: ObservableObject {
         return "8750"
     }
 
+    /// The app carries a newer copy than ~/crewers? (stamp = app version written after each install/update)
+    var appVersion: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "" }
+    var needsUpdate: Bool { installed && !appVersion.isEmpty && readTrim(CK + "/server/app-version") != appVersion }
+    func stampVersion() { try? (appVersion + "\n").write(toFile: CK + "/server/app-version", atomically: true, encoding: .utf8) }
+
+    /// After installing a new app, copy its server and page into ~/crewers and restart the server (keeps staff, chats, phone settings).
+    func updateIfNeeded() {
+        guard needsUpdate else { return }
+        step(L("Updating crewers…", "crewers 새 판으로 바꾸는 중…")) {
+            let rc = await self.run("/bin/bash", [RES + "/install.sh"], env: ["CREWERS_UPDATE_ONLY": "1", "CREWERS_SKIP_LOGIN": "1", "CREWERS_NO_OPEN": "1", "CREWERS_HOME": CK])
+            if rc == 0 { self.stampVersion() } else { self.say(L("Update failed — see the lines above.", "새 판으로 못 바꿨어요 — 위 줄을 봐 주세요.")) }
+        }
+    }
+
     func say(_ s: String) { log.append(s); if log.count > 400 { log.removeFirst(log.count - 400) } }
 
     func refresh() async {
@@ -118,6 +132,7 @@ final class Model: ObservableObject {
             signedIn = out.range(of: #""loggedIn":\s*true"#, options: .regularExpression) != nil
         } else { signedIn = false }
         checked = true
+        if busy.isEmpty && needsUpdate { updateIfNeeded() }
     }
 
     func step(_ name: String, _ body: @escaping () async -> Void) {
@@ -134,8 +149,10 @@ final class Model: ObservableObject {
 
     /// install.sh from the bundled copy, never asking anything: phone off/on is chosen by the button.
     private func installer(phone: Bool) async -> Int32 {
-        await run("/bin/bash", [RES + "/install.sh"], env: ["CREWERS_SKIP_LOGIN": "1", "CREWERS_NO_OPEN": "1",
+        let rc = await run("/bin/bash", [RES + "/install.sh"], env: ["CREWERS_SKIP_LOGIN": "1", "CREWERS_NO_OPEN": "1",
                                               "CREWERS_PHONE": phone ? "1" : "0", "CREWERS_HOME": CK])
+        if rc == 0 { stampVersion() }
+        return rc
     }
 
     func signIn() {
