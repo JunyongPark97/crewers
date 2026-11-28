@@ -58,10 +58,9 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px;margin:4px 4px 0 0;font-size:14px;max-width:100%;text-decoration:none;color:var(--ink)}
 .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .dl{border:0;background:none;padding:0 0 0 4px;font-size:15px;text-decoration:none}
-.typing{align-self:flex-start;color:var(--sub);font-size:14px;padding:4px 8px}
-.typing i{display:inline-block;animation:bl 1.2s infinite;font-style:normal}
+.typing .b{display:flex;gap:4px;align-items:center;padding:12px 14px}.typing .b i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.35;animation:tdot 1.4s ease-in-out infinite}.typing .b i:nth-child(2){animation-delay:.2s}.typing .b i:nth-child(3){animation-delay:.4s}@keyframes tdot{0%,60%,100%{opacity:.25;transform:none}30%{opacity:.7;transform:translateY(-3px)}}
 @keyframes bl{50%{opacity:.25}}
-@media (prefers-reduced-motion:reduce){.typing i{animation:none}}
+@media (prefers-reduced-motion:reduce){.typing .b i{animation:none}}
 .more{display:block;margin:8px auto;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--sub)}
 .newline{align-self:stretch;text-align:center;font-size:12px;color:var(--acc);border-top:1px solid var(--acc);margin:8px 0 4px;padding-top:2px}
 #tobot{position:sticky;bottom:10px;margin-left:auto;margin-right:12px;display:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 12px;font-size:14px;box-shadow:0 2px 8px #0002;z-index:3;width:max-content}
@@ -467,6 +466,8 @@ const EN = {"우리 팀":"My team","초대":"Invite","직원":"Agents","단톡�
  "여기에 놓으면 넣어요":"Drop to attach","테마":"Theme","내 메신저처럼 꾸며요. 비서에게 \"어둡게 해 줘\"라고 해도 돼요.":"Make it look like the messenger you use. You can also ask your secretary to make it dark.","버튼 색":"Button colour","내 말풍선":"My bubble","배경":"Background","색 처음대로":"Reset colours","🎨 테마 · 내 메신저처럼 꾸미기":"🎨 Theme · make it look like your messenger","못 바꿨어요":"Could not change it","예: 토리":"e.g. Toby","예: 장보기 목록·가계부 정리":"e.g. Grocery list and budget","예: 친구처럼 다정한 반말":"e.g. Friendly and casual",
  "비서에게 \"이런 일 할 직원 만들어 줘\"라고 말해도 돼요. 얼굴 그림은 비서가 그려 줘요.":"You can also ask your secretary to make an agent for you.","비서":"Secretary","보안":"Security","팀 비서":"Team secretary"};
 const T = t => (LANG === "en" && typeof t === "string" && EN[t] !== undefined) ? EN[t] : t;
+const ROLE_KO = { "team secretary — invites the staff you need": "팀 비서 — 필요한 직원을 초대해요", "team security — checks files inside the team folder": "팀 보안 — 팀 폴더 안 파일을 살펴봐요" };
+function roleText(r) { return LANG === "en" ? r : (ROLE_KO[r] || r); }   // the built-in staff roles are stored in English; show them in the screen's language
 function translateDom(root) {
   if (LANG !== "en") return;
   document.documentElement.lang = "en";
@@ -653,7 +654,7 @@ function drawList(L) {
   for (const s of ST.list) {
     const b = el("button", "st"); b.type = "button";
     b.append(face(s));
-    const tx = el("div", "tx"); tx.append(el("b", null, s.name)); tx.append(el("small", null, s.last || (!s.named ? "이름을 지어 주세요" : s.role) || "아직 대화가 없어요"));
+    const tx = el("div", "tx"); tx.append(el("b", null, s.name)); tx.append(el("small", null, s.last || (!s.named ? "이름을 지어 주세요" : roleText(s.role)) || "아직 대화가 없어요"));
     b.append(tx);
     if (s.busy) b.append(el("span", "dot", "답하는 중"));
     else if (s.lk === "them" && s.lt > (ST.seen[s.id] || 0) && !(ST.cur === s.id && ST.mode === "staff")) b.append(el("span", "badge", s.un > 0 ? String(s.un) : "새"));
@@ -667,7 +668,7 @@ function drawRooms(L) {
   for (const r of ST.rooms) {
     const b = el("button", "st"); b.type = "button";
     b.append(el("div", "av", "👥"));
-    const tx = el("div", "tx"); tx.append(el("b", null, r.name)); tx.append(el("small", null, r.last ? (r.lwho ? r.lwho + ": " : "") + r.last : r.members.map(m => m.name).join(", ")));
+    const tx = el("div", "tx"); tx.append(el("b", null, r.name)); tx.append(el("small", null, r.last ? (r.lwho ? (r.lwho === "me" ? (LANG === "en" ? "You" : "나") : r.lwho) + ": " : "") + r.last : r.members.map(m => m.name).join(", ")));
     b.append(tx);
     if (r.busy) b.append(el("span", "dot", "답하는 중"));
     else if (r.lwho && r.lwho !== "me" && r.lt > (ST.seen["room:" + r.id] || 0) && !(ST.cur === r.id && ST.mode === "room")) b.append(el("span", "badge", r.un > 0 ? String(r.un) : "새"));
@@ -834,7 +835,10 @@ async function loadChat(first, keepTop) {
     log.append(w);
   }
   if (d.busy && d.partial) { const w = el("div", "msg them first"); const pw = d.pwho || (ST.list.find(x => x.id === ST.cur) || {}).name || ""; const mv = face(ST.list.find(x => x.name === pw) || { kind: "" }); mv.classList.add("mav"); w.append(mv); if (d.pwho) w.append(el("div", "who", d.pwho)); const b = el("div", "b tail tl"); richText(b, d.partial.replace(/\[그림:[^\]\n]*$/, "").replace(/\*\*([^*\n]*)$/, "$1")); b.append(el("i", "typing", " ●●●")); w.append(b); log.append(w); }
-  else if (d.busy) { const t = el("div", "typing"); t.append(document.createTextNode("답을 쓰는 중 ")); t.append(el("i", null, "●●●")); log.append(t); }
+  else if (d.busy) {   // like a messenger: the replier's face and a small bubble with three soft dots (no words)
+    const pw = d.pwho || (ST.list.find(x => x.id === ST.cur) || {}).name || ""; const t = el("div", "msg them first typing"); t.setAttribute("aria-label", "답을 쓰는 중");
+    const mv = face(ST.list.find(x => x.name === pw) || { kind: "" }); mv.classList.add("mav"); t.append(mv); if (ST.mode === "room" && pw) t.append(el("div", "who", pw));
+    const b = el("div", "b tail tl"); b.append(el("i"), el("i"), el("i")); t.append(b); log.append(t); }
   ST.fast = !!d.busy;
   const tb = el("button", null, ""); tb.id = "tobot"; tb.type = "button"; tb.onclick = () => { m.scrollTop = m.scrollHeight; tb.classList.remove("on"); };
   const grewNew = !first && d.items.length > ST.lastCount && last && last.k === "them";
@@ -860,7 +864,7 @@ async function sendMsg() {
 function showPendingNow(p) {   // 서버 답을 기다리지 않고 지금 화면 끝에 '보내는 중' 말풍선
   const m = $("#main"), log = m && m.querySelector(".log"); if (!log) return;
   const em = log.querySelector(".empty"); if (em) em.remove();
-  const prev = [...log.children].filter(x => x.classList.contains("msg")).pop(), lastMe = prev && prev.classList.contains("me");
+  const prev = [...log.children].filter(x => x.classList.contains("msg") && !x.classList.contains("typing")).pop(), lastMe = prev && prev.classList.contains("me");
   const w = el("div", "msg me sending" + (lastMe ? "" : " first")); const b = el("div", "b tl" + (lastMe ? "" : " tail")); richText(b, (p.text ? p.text + (p.atts.length ? "\n" : "") : "") + (p.atts.length ? "📎 " + p.atts.map(a => a.name).join(", ") : "")); w.append(b); w.append(el("div", "tm", "보내는 중…"));
   const tb = log.querySelector(".typing"); log.insertBefore(w, tb && tb.parentNode === log ? tb : null); translateDom(w); m.scrollTop = m.scrollHeight;
 }
