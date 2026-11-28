@@ -98,7 +98,7 @@ textarea:focus,input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .note{font-size:13px;color:var(--sub);text-align:center;padding:4px 16px 12px}
 
 /* ── themes (look-alike colour/bubble skins; no logos or icons from those apps) ── */
-body.T-kakao{--bg:#bacee0;--card:#fff;--ink:#191919;--sub:#556677;--line:#a9bdd0;--me:#fee500;--me-ink:#191919;--them:#fff;--acc:#fee500;--acc-ink:#191919;--head:#bacee0;--head-ink:#191919;--shadow:none}
+body.T-kakao{--bg:#abc1d1;--card:#fff;--ink:#191919;--sub:#556677;--line:#a9bdd0;--me:#fee500;--me-ink:#191919;--them:#fff;--acc:#fee500;--acc-ink:#191919;--head:#abc1d1;--head-ink:#191919;--shadow:none}
 body.T-kakao .b{border-radius:4px 14px 14px 14px;border:0!important}body.T-kakao .me .b{border-radius:14px 4px 14px 14px}
 body.T-whatsapp{--bg:#efeae2;--card:#fff;--ink:#111b21;--sub:#667781;--line:#e2ddd5;--me:#d9fdd3;--me-ink:#111b21;--them:#fff;--acc:#00a884;--acc-ink:#fff;--head:#008069;--head-ink:#fff;--shadow:0 1px .5px #0b141a21}
 body.T-whatsapp .b{border-radius:8px;border:0!important;box-shadow:var(--shadow)}body.T-whatsapp .me .b{border-top-right-radius:0}body.T-whatsapp .them .b{border-top-left-radius:0}
@@ -112,38 +112,92 @@ body.T-line .b{border-radius:18px;border:0!important}
 .sw i{display:block;height:26px;border-radius:8px;margin-bottom:4px}.cl{display:flex;gap:10px;align-items:center;margin:6px 0}.cl label{flex:1;margin:0}.cl input{width:48px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px}
 
 /* ── skin details (11-28): layout pieces that only some themes show ── */
-.inp{flex:1;display:flex;align-items:flex-end;min-width:0}.inp textarea{flex:1}
+.inp{flex:1;display:flex;align-items:flex-end;min-width:0}.inp textarea{flex:1}.htx{flex:1;min-width:0}.hav{display:none}.emop{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:6px 4px 8px}.emop[hidden]{display:none}.emop button{border:0;background:none;font-size:24px;line-height:1;padding:7px 0;border-radius:10px}.emop button:active{background:#0000000f}body.T-whatsapp .hav.on{display:grid}
 .bl{display:contents}.mav{display:none}.day{align-self:center;font-size:12px;color:var(--sub);margin:16px 0 6px}
 .ico{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .wn{font-size:13px;font-weight:600;margin-bottom:1px}.cnt{font-weight:400;opacity:.55;margin-left:6px;font-size:.85em}
 .chk{font-size:11px;margin-left:3px;letter-spacing:-3px;color:#8696a0}.chk.read{color:#53bdeb}.tin{float:right;font-size:11px;color:var(--sub);margin:6px -4px -4px 10px;line-height:1;position:relative;top:4px}
-/* KakaoTalk-style */
-body.T-kakao .day{background:#0000001f;color:#fff;border-radius:999px;padding:3px 12px}
-body.T-kakao .msg.them{display:grid;grid-template-columns:40px auto;column-gap:8px;max-width:86%}
-body.T-kakao .msg.them .mav{display:grid;grid-row:1/span 3;width:40px;height:40px;border-radius:15px;font-size:20px}
+/* KakaoTalk-style — measured from screenshots (skin-spec-1128); shapes are our own drawings */
+body.T-kakao{--bg:#abc1d1;--head:#abc1d1;--sub:#535c63}
+body.T-kakao header{border-bottom:0;justify-content:space-between;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;min-height:56px}
+body.T-kakao header .htx{position:absolute;left:70px;right:110px;text-align:center;pointer-events:none}
+body.T-kakao header h1{font-size:17px;font-weight:700;color:#191919;text-align:center}
+body.T-kakao header .cnt{opacity:1;color:#5a6168;font-size:17px;font-weight:700;margin-left:5px}
+body.T-kakao #back:not([hidden]){width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;background:#ffffff33;border:1px solid #ffffff80;display:grid;place-items:center;color:#191919}
+body.T-kakao #more:not([hidden]){margin-left:auto;width:44px;height:44px;border-radius:22px;background:#ffffff33;border:1px solid #ffffff80;display:flex;align-items:center;justify-content:space-evenly;padding:0 6px;color:#191919}
+body.T-kakao .day{background:#0000001f;color:#fff;border-radius:999px;padding:4px 12px;font-size:12px}
+body.T-kakao .log{gap:4px;padding:6px 10px 12px}
+body.T-kakao .msg.first{margin-top:12px}
+body.T-kakao .msg{max-width:84%}
+body.T-kakao .msg.them{display:grid;grid-template-columns:34px auto;column-gap:8px;justify-items:start}
+body.T-kakao .msg.them .mav{display:grid;grid-row:1/span 3;width:34px;height:34px;border-radius:13px;font-size:18px;border:0;background:#fff}
 body.T-kakao .msg.them .mav.cont{visibility:hidden;height:0}
-body.T-kakao .msg.them .who{margin:0 0 4px;color:#4a5560;font-size:12.5px}
-body.T-kakao .bl{display:flex;align-items:flex-end;gap:5px}body.T-kakao .me .bl{flex-direction:row-reverse}
-body.T-kakao .bl .tm{margin:0;white-space:nowrap;font-size:10.5px;color:#556677}
-body.T-kakao .b{position:relative;padding:8px 11px;font-size:15px;box-shadow:none}
-body.T-kakao .them .b.tail::before{content:"";position:absolute;left:-6px;top:0;border:7px solid transparent;border-top-color:var(--them);border-right-color:var(--them);border-radius:2px}
-body.T-kakao .me .b.tail::before{content:"";position:absolute;right:-6px;top:0;border:7px solid transparent;border-top-color:var(--me);border-left-color:var(--me);border-radius:2px}
-body.T-kakao footer{background:transparent;border-top:0}
-body.T-kakao #pic{width:34px;height:34px;border-radius:9px;border:0;background:#fff;color:#6b6b6b;font-size:22px;line-height:1;align-self:center}
-body.T-kakao .inp{background:#fff;border-radius:18px;padding:0 6px 0 2px}body.T-kakao .inp textarea{background:transparent;border:0}
-body.T-kakao #go{border-radius:6px;padding:7px 12px;font-size:14px;align-self:center}body.T-kakao footer.empty #go{display:none}
-/* WhatsApp-style */
-body.T-whatsapp{--head:#fff;--head-ink:#111b21}
-body.T-whatsapp .day{background:#fff;color:#54656f;border-radius:8px;padding:4px 10px;box-shadow:0 1px .5px #0b141a21;font-size:12.5px}
-body.T-whatsapp .b{padding:6px 9px 8px;font-size:15px}body.T-whatsapp .bl .tm{display:none}
-body.T-whatsapp .b.tail{position:relative}
-body.T-whatsapp .them .b.tail::before{content:"";position:absolute;left:-7px;top:0;border-top:8px solid var(--them);border-left:8px solid transparent}
-body.T-whatsapp .me .b.tail::before{content:"";position:absolute;right:-7px;top:0;border-top:8px solid var(--me);border-right:8px solid transparent}
-body.T-whatsapp footer{background:transparent;border-top:0}
-body.T-whatsapp .inp{background:#fff;border-radius:24px;padding:2px 4px 2px 10px;box-shadow:0 1px .5px #0b141a21;align-items:center}
-body.T-whatsapp .inp textarea{background:transparent;border:0}body.T-whatsapp #pic{order:2;color:#54656f}body.T-whatsapp .row{align-items:center}
-body.T-whatsapp #cam{display:grid;color:#54656f}body.T-whatsapp .inp #pic{order:0}
-body.T-whatsapp #go{width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
+body.T-kakao .msg.them .who{margin:0 0 6px;color:#3a3f44;font-size:12px;line-height:14px}
+body.T-kakao .bl{display:flex;align-items:flex-end;gap:5px;max-width:100%}body.T-kakao .me .bl{flex-direction:row-reverse}
+body.T-kakao .tmc{display:flex;flex-direction:column;align-items:flex-start;flex:none}body.T-kakao .me .tmc{align-items:flex-end}
+body.T-kakao .bl .tm{margin:0;white-space:nowrap;font-size:10.5px;line-height:13px;color:#535c63}
+body.T-kakao .un{font-size:10px;font-weight:700;color:#fee500;line-height:12px}
+body.T-kakao .b{position:relative;border-radius:14px;padding:8px 11px;font-size:15px;line-height:19px;color:#191919;box-shadow:none;max-width:calc(100vw * .7)}
+body.T-kakao .me .b{border-radius:14px}
+body.T-kakao .b.tail::before{content:"";position:absolute;top:3px;width:10px;height:10px;background:var(--them);-webkit-mask:var(--ktail) no-repeat center/100% 100%;mask:var(--ktail) no-repeat center/100% 100%}
+body.T-kakao .them .b.tail::before{left:-4px}
+body.T-kakao .me .b.tail::before{right:-4px;background:var(--me);transform:scaleX(-1)}
+body.T-kakao{--ktail:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M10 3C8 1 4.5 0 0 0c2.5 1.6 4 4 4.4 10H10z'/%3E%3C/svg%3E")}
+body.T-kakao footer{background:transparent;border-top:0;padding:6px 10px calc(8px + env(safe-area-inset-bottom))}
+body.T-kakao .inp{background:#d8e7ef;border-radius:24px;min-height:47px;padding:8px;align-items:center;gap:8px}
+body.T-kakao .inp textarea{background:transparent;border:0;padding:4px 2px;min-height:27px;font-size:15px;line-height:19px;outline:0}
+body.T-kakao .inp textarea::placeholder{color:#8c9599}
+body.T-kakao #pic{width:31px;height:31px;min-width:31px;min-height:31px;padding:0;border-radius:50%;background:#fff;color:#2b2f33;display:grid;place-items:center;flex:none}
+body.T-kakao #pic .ico{width:18px;height:18px;stroke-width:2.2}
+body.T-kakao #go{width:31px;height:31px;min-width:31px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;background:#fee500;color:#191919}
+body.T-kakao #go .ico{width:17px;height:17px}
+body.T-kakao footer.empty #go{display:none}
+body.T-kakao #emo{width:31px;height:31px;min-width:31px;min-height:31px;padding:0;border-radius:50%;background:#c1ced5;color:#2b2f33;display:grid;place-items:center;flex:none}
+body.T-kakao #emo .ico{width:19px;height:19px;stroke-width:1.8}
+body.T-kakao .emop{background:#d8e7ef;border-radius:18px;margin:0 0 6px}
+/* WhatsApp-style (iOS light) */
+body.T-whatsapp{--bg:#f5efe7;--head:#f6f5f3;--head-ink:#0a0a0a;--ink:#0a0a0a;--me:#d0fecf;--them:#fff;--acc:#25d366;--shadow:0 1px .5px #0000001a}
+body.T-whatsapp main{background:#f5efe7 var(--wpat) repeat 0 0/140px 140px}
+body.T-whatsapp{--wpat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160' fill='none' stroke='%23ece0d1' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='24' cy='26' r='9'/%3E%3Cpath d='M70 18h18M79 9v18M118 40l14 8-14 8zM30 92c8-10 18-10 26 0M100 96h24v18h-24zM60 136l10-12 10 12M140 120a8 8 0 1 0 1 0M12 140l12-6'/%3E%3C/svg%3E")}
+body.T-whatsapp header{border-bottom:1px solid #c9c7c5;min-height:50px;padding:calc(4px + env(safe-area-inset-top)) 12px 4px 7px;gap:0}
+body.T-whatsapp #back:not([hidden]){width:30px;min-width:30px;padding:0;display:grid;place-items:center;color:#0a0a0a}
+body.T-whatsapp #back .ico{width:21px;height:21px;stroke-width:2.4}
+body.T-whatsapp .hav{width:36px;height:36px;font-size:19px;margin:0 9px 0 8px;border:0;background:#dfe5e7}
+body.T-whatsapp header .htx{flex:1;min-width:0}
+body.T-whatsapp header h1{font-size:17px;font-weight:600;line-height:21px;color:#0a0a0a}
+body.T-whatsapp #hsub{font-size:13px;line-height:16px;color:#757778;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.T-whatsapp #more:not([hidden]){color:#0a0a0a;min-width:36px;padding:6px}
+body.T-whatsapp .day{background:#fff;color:#54656f;border-radius:8px;padding:4px 10px;box-shadow:0 1px .5px #0000001a;font-size:12.5px;margin:12px 0 8px}
+body.T-whatsapp .log{gap:2px;padding:8px 16px 12px}
+body.T-whatsapp .msg{max-width:78%}
+body.T-whatsapp .msg.first{margin-top:6px}
+body.T-whatsapp .b{position:relative;border:0!important;border-radius:8px;padding:6px 10px 8px 11px;font-size:17px;line-height:22px;color:#0a0a0a;box-shadow:var(--shadow)}
+body.T-whatsapp .me .b{border-radius:8px}body.T-whatsapp .bl .tm{display:none}
+body.T-whatsapp .b.tl::after{content:"";position:absolute;bottom:0;width:9px;height:13px;-webkit-mask:var(--wtail) no-repeat center/100% 100%;mask:var(--wtail) no-repeat center/100% 100%}
+body.T-whatsapp .them .b.tl{border-bottom-left-radius:0}body.T-whatsapp .them .b.tl::after{left:-7px;background:var(--them);transform:scaleX(-1)}
+body.T-whatsapp .me .b.tl{border-bottom-right-radius:0}body.T-whatsapp .me .b.tl::after{right:-7px;background:var(--me)}
+body.T-whatsapp{--wtail:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 13'%3E%3Cpath d='M0 0v13h9C6 12.4 3.4 10.6 2.6 7.6 2.1 5.6 2 3 2 0z'/%3E%3C/svg%3E")}
+body.T-whatsapp.R .msg.them{display:grid;grid-template-columns:28px auto;column-gap:4px;align-items:end;justify-items:start;margin-left:-9px;max-width:calc(78% + 32px)}
+body.T-whatsapp.R .msg.them .mav{display:grid;grid-column:1;grid-row:1/span 3;align-self:end;width:28px;height:28px;font-size:16px;border:0;background:#dfe5e7;margin-bottom:0}
+body.T-whatsapp.R .msg.them .mav.cont{visibility:hidden}
+body.T-whatsapp.R .msg.them>*:not(.mav){grid-column:2}
+body.T-whatsapp.R .msg.them .b{margin-left:7px}
+body.T-whatsapp .wn{font-size:15px;font-weight:600;line-height:20px;margin:0 0 1px}
+body.T-whatsapp .tin{float:right;font-size:12px;line-height:1;color:#667781;margin:9px -3px -6px 10px;position:relative;top:4px;display:inline-flex;align-items:center;gap:4px}
+body.T-whatsapp .me .tin{color:#688068}
+body.T-whatsapp .chk{display:inline-block;width:16px;height:10px;margin:0;color:#8696a0}body.T-whatsapp .chk.read{color:#007aff}body.T-whatsapp .chk svg{display:block;width:16px;height:10px}
+body.T-whatsapp footer{background:#f6f5f3;border-top:1px solid #dcdad7;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+body.T-whatsapp .row{align-items:center;gap:6px}
+body.T-whatsapp .inp{background:#fff;border:1px solid #e0e0e0;border-radius:18px;min-height:36px;padding:0 4px 0 12px;align-items:center}
+body.T-whatsapp .inp textarea{background:transparent;border:0;padding:6px 0;min-height:34px;font-size:17px;line-height:22px;outline:0}
+body.T-whatsapp #pic,body.T-whatsapp #cam{color:#0a0a0a;min-width:36px;min-height:36px;padding:6px;display:grid;place-items:center}
+body.T-whatsapp #pic .ico{width:26px;height:26px;stroke-width:1.7}body.T-whatsapp #cam .ico{width:25px;height:25px;stroke-width:1.7}
+body.T-whatsapp #go{width:32px;height:32px;min-width:32px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;background:#25d366;color:#fff;margin:0 4px}
+body.T-whatsapp #go .ico{width:18px;height:18px}
+body.T-whatsapp footer.empty #go{display:none}
+body.T-whatsapp #emo{min-width:30px;min-height:30px;padding:3px;color:#0a0a0a;display:grid;place-items:center;flex:none}
+body.T-whatsapp #emo .ico{width:22px;height:22px;stroke-width:1.6}
+body.T-whatsapp .emop{background:#fff;border:1px solid #e0e0e0;border-radius:14px;margin:0 0 8px}body.T-whatsapp footer:not(.empty) #cam{display:none}
 body.L-cards .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 body.L-cards .st{flex-direction:column;text-align:center}
 body.L-cards .st small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -165,7 +219,8 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
 <div class="app" id="app">
   <header id="hd">
     <button class="ib" id="back" aria-label="뒤로" hidden>‹</button>
-    <h1 id="ttl">우리 팀</h1>
+    <span class="av hav" id="hav" aria-hidden="true"></span>
+    <div class="htx"><h1 id="ttl">우리 팀</h1><div id="hsub" hidden></div></div>
     <button class="pill" id="add">초대</button>
     <button class="ib" id="more" aria-label="직원 메뉴" hidden>…</button>
   </header>
@@ -173,11 +228,12 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
   <main id="main"></main>
   <footer id="ft" hidden>
     <div class="atts" id="atts"></div>
+    <div class="emop" id="emop" role="dialog" aria-label="이모지" hidden></div>
     <div class="row">
       <button class="ib" id="pic" aria-label="사진·파일 넣기">📎</button>
       <input type="file" id="file" multiple hidden accept="image/*,.pdf,.txt,.md,.csv,.tsv,.json,.docx,.xlsx,.pptx,.hwpx,.zip,.doc,.xls,.ppt,.hwp,.rtf">
       <input type="file" id="cfile" hidden accept="image/*" capture="environment">
-      <div class="inp"><textarea id="tx" rows="1" placeholder="메시지"></textarea><button class="ib" id="cam" aria-label="사진 찍기" hidden></button></div>
+      <div class="inp"><textarea id="tx" rows="1" placeholder="메시지"></textarea><button class="ib" id="emo" type="button" aria-label="이모지" aria-expanded="false" hidden></button><button class="ib" id="cam" aria-label="사진 찍기" hidden></button></div>
       <button class="pill" id="go">보내기</button>
     </div>
   </footer>
@@ -331,19 +387,33 @@ const ICO = {
   plus: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   clip: '<svg class="ico" viewBox="0 0 24 24"><path d="M20 11.5 12.6 19a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3"/></svg>',
   cam: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
-  send: '<svg class="ico" viewBox="0 0 24 24" style="stroke:none;fill:currentColor"><path d="M4 20.5 21 12 4 3.5 4 10l10 2-10 2z"/></svg>'
+  send: '<svg class="ico" viewBox="0 0 24 24" style="stroke:none;fill:currentColor"><path d="M4 20.5 21 12 4 3.5 4 10l10 2-10 2z"/></svg>',
+  up: '<svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.6"><path d="M12 19V6M6 11.5 12 5.5l6 6"/></svg>',
+  smile: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.2c1.9 2.2 5.1 2.2 7 0"/><path d="M9.3 9.6h.01M14.7 9.6h.01" stroke-width="2.6"/></svg>',
+  sticker: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12.5V8a4.5 4.5 0 0 0-4.5-4.5H8A4.5 4.5 0 0 0 3.5 8v8A4.5 4.5 0 0 0 8 20.5h4.5z"/><path d="M20.5 12.5H16a3.5 3.5 0 0 0-3.5 3.5v4.5"/><path d="M8.3 13.2c1.1 1.3 2.6 1.6 3.8 1.2"/><path d="M9 9.3h.01M14.5 9.3h.01" stroke-width="2.4"/></svg>',
+  back: '<svg class="ico" viewBox="0 0 24 24"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg>',
+  search: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
+  menu: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>',
+  dots: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="stroke:none;fill:currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>',
+  ticks: '<svg viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5.4 3.7 8 9.6 1.6M7 7.4l.7.6 6-6.4"/></svg>'
 };
 function skinFooter() {
   const t = ST.ui.theme || "crewers", pic = $("#pic"), go = $("#go"), cam = $("#cam"), inp = document.querySelector(".inp");
   cam.hidden = t !== "whatsapp";
-  if (t === "kakao") { pic.innerHTML = ICO.plus; go.textContent = LANG === "en" ? "Send" : "전송"; document.querySelector(".row").insertBefore(pic, inp); }
-  else if (t === "whatsapp") { pic.innerHTML = ICO.clip; cam.innerHTML = ICO.cam; go.innerHTML = ICO.send; go.setAttribute("aria-label", T("보내기")); inp.insertBefore(pic, cam); }
-  else { pic.textContent = "📎"; go.textContent = T("보내기"); document.querySelector(".row").insertBefore(pic, inp); }
+  const row = document.querySelector(".row"), tx = $("#tx"), emo = $("#emo");
+  emo.hidden = t !== "kakao" && t !== "whatsapp"; if (emo.hidden) emoClose();
+  tx.placeholder = t === "kakao" && LANG === "ko" ? "메시지 입력" : T("메시지");
+  emo.innerHTML = t === "whatsapp" ? ICO.sticker : ICO.smile; emo.setAttribute("aria-label", LANG === "en" ? "Emoji" : "이모지"); $("#emop").setAttribute("aria-label", LANG === "en" ? "Emoji" : "이모지");
+  go.removeAttribute("aria-label");
+  if (t === "kakao") { pic.innerHTML = ICO.plus; go.innerHTML = ICO.up; go.setAttribute("aria-label", T("보내기")); inp.insertBefore(pic, tx); inp.append(emo); inp.append(go); inp.append(cam); }
+  else if (t === "whatsapp") { pic.innerHTML = ICO.plus; cam.innerHTML = ICO.cam; go.innerHTML = ICO.up; go.setAttribute("aria-label", T("보내기")); row.insertBefore(pic, inp); inp.append(emo); row.append(cam); row.append(go); }
+  else { pic.textContent = "📎"; go.textContent = T("보내기"); row.insertBefore(pic, inp); inp.append(cam); row.append(go); }
+  const b = $("#back"); b.innerHTML = t === "kakao" || t === "whatsapp" ? ICO.back : "‹";
   $("#ft").classList.toggle("empty", !$("#tx").value.trim() && !ST.atts.length);
 }
 
 // ── themes ──
-const THEMES = [["crewers", "crewers", "#fbf6ef", "#ffe27a"], ["kakao", "KakaoTalk-style", "#bacee0", "#fee500"], ["whatsapp", "WhatsApp-style", "#efeae2", "#d9fdd3"],
+const THEMES = [["crewers", "crewers", "#fbf6ef", "#ffe27a"], ["kakao", "KakaoTalk-style", "#abc1d1", "#fee500"], ["whatsapp", "WhatsApp-style", "#f5efe7", "#d0fecf"],
   ["discord", "Discord-style", "#313338", "#5865f2"], ["slack", "Slack-style", "#4a154b", "#ffffff"], ["line", "LINE-style", "#8cabd8", "#85e249"]];
 async function saveTheme(p) { try { ST.ui = Object.assign(ST.ui, await post("/api/ui/theme", p)); } catch (e) { toast("못 바꿨어요"); return; } await loadUI(); drawTheme(); }
 function drawTheme() {
@@ -439,9 +509,16 @@ async function loadList() {
 }
 function head() {
   const s = ST.mode === "room" ? null : ST.list.find(x => x.id === ST.cur), r = ST.mode === "room" ? ST.rooms.find(x => x.id === ST.cur) : null;
-  $("#ttl").textContent = ST.cur ? (r ? "👥 " + r.name : s ? s.name : "") : T(ST.ui.team || "우리 팀");
-  if (r && ST.ui.theme === "kakao") $("#ttl").append(el("span", "cnt", String((r.members || []).length + 1)));
-  $("#more").textContent = ST.ui.theme === "kakao" ? "≡" : ST.ui.theme === "whatsapp" ? "⋮" : "…";
+  const sk = ST.ui.theme, msk = sk === "kakao" || sk === "whatsapp";
+  $("#ttl").textContent = ST.cur ? (r ? (msk ? "" : "👥 ") + r.name : s ? s.name : "") : T(ST.ui.team || "우리 팀");
+  if (r && sk === "kakao") $("#ttl").append(el("span", "cnt", String((r.members || []).length + 1)));
+  if (sk === "kakao") $("#more").innerHTML = ICO.menu; else if (sk === "whatsapp") $("#more").innerHTML = ICO.dots; else $("#more").textContent = "…";   // 11-28 뚜까: 카톡 검색 아이콘 뺌(기능 없는 가짜 단추 금지)
+  document.body.classList.toggle("R", ST.mode === "room" && !!ST.cur);
+  const hv = $("#hav"), hs = $("#hsub"); hv.classList.toggle("on", !!ST.cur && sk === "whatsapp"); hs.hidden = !(ST.cur && sk === "whatsapp");
+  if (ST.cur && sk === "whatsapp") {
+    hv.textContent = ""; if (s) hv.append(...face(s).childNodes); else hv.textContent = "👥";
+    hs.textContent = r ? [LANG === "en" ? "You" : "나"].concat((r.members || []).map(m => m.name)).join(", ") : s && s.busy ? (LANG === "en" ? "typing…" : "입력 중…") : (LANG === "en" ? "online" : "온라인");
+  }
   $("#back").hidden = !ST.cur; $("#more").hidden = !ST.cur || (s && (s.kind === "비서" || s.kind === "보안")); $("#add").hidden = !!ST.cur; $("#ft").hidden = !ST.cur;
 }
 
@@ -455,7 +532,7 @@ async function openRoom(id, mode) {
   await loadChat(true);
   clearInterval(ST.timer); ST.tick = 0; ST.timer = setInterval(() => { ST.tick++; if (!document.hidden && (ST.fast || ST.tick % 4 === 0)) loadChat(false); }, 500);
 }
-function leaveRoom() { saveDraft(); markSeen(); ST.cur = null; ST.mode = "staff"; clearInterval(ST.timer); head(); loadList(); }
+function leaveRoom() { emoClose(); saveDraft(); markSeen(); ST.cur = null; ST.mode = "staff"; clearInterval(ST.timer); head(); loadList(); }
 function saveDraft() { if (ST.cur) LS.set("draft-" + skey(ST.cur), $("#tx").value); }
 function skey(id, mode) { return (mode || ST.mode) === "room" ? "room:" + id : id; }
 function markSeen() { if (!ST.cur) return; const k = skey(ST.cur), t = Date.now() / 1000; if ((ST.seen[k] || 0) > t - 2) return; ST.seen[k] = t; LS.set("seen", ST.seen); post("/api/seen", { key: k, t }).catch(() => {}); }
@@ -481,22 +558,24 @@ async function loadChat(first, keepTop) {
     const w = el("div", "msg " + it.k); const b = el("div", "b");
     const who = it.k === "them" ? (it.who || (ST.list.find(x => x.id === ST.cur) || {}).name || "") : "";
     const first = (it.k === "me" ? "me" : who) !== prevWho; prevWho = it.k === "me" ? "me" : who;
-    if (first) b.classList.add("tail");
-    if (it.k === "them") { const st = ST.list.find(x => x.name === who) || { kind: "" }; const mv = face(st); mv.classList.add("mav"); if (!first) mv.classList.add("cont"); w.append(mv); }
+    const nx0 = L[ix + 1], endRun = !nx0 || nx0.k === "tool" || nx0.k !== it.k || (nx0.k === "them" && (nx0.who || who) !== who) || (nx0.t && dayOf(nx0.t) !== prevDay);
+    if (first) { b.classList.add("tail"); w.classList.add("first"); } if (endRun) b.classList.add("tl");
+    if (it.k === "them") { const st = ST.list.find(x => x.name === who) || { kind: "" }; const mv = face(st); mv.classList.add("mav"); if (skin === "whatsapp" ? !endRun : !first) mv.classList.add("cont"); w.append(mv); }
     if (it.k === "them" && first && skin === "whatsapp" && ST.mode === "room") { const wn = el("div", "wn", who); wn.style.color = ["#1f7aec", "#d0006f", "#027eb5", "#a5620f", "#6b5bd6", "#008069"][[...who].reduce((a, c) => a + c.codePointAt(0), 0) % 6]; b.append(wn); }
     else if (it.k === "them" && first && (ST.mode === "room" || skin === "kakao")) w.append(el("div", "who", who));
     const files = it.text ? richText(b, it.text) : [];
     const bl = el("div", "bl");
     if (it.text) { bl.append(b); w.append(bl); }
     const nx = L[ix + 1], lastOfMin = !nx || nx.k !== it.k || (nx.who || "") !== (it.who || "") || Math.floor((nx.t || 0) / 60) !== Math.floor((it.t || 0) / 60);
-    if (skin === "whatsapp" && it.text) { const ti = el("span", "tin", hm(it.t)); if (it.k === "me") { const later = L.slice(ix + 1).some(x => x.k === "them"); const c = el("span", "chk" + (later ? " read" : ""), "✓✓"); ti.append(c); } b.append(ti); }
+    const later = it.k === "me" && L.slice(ix + 1).some(x => x.k === "them");
+    if (skin === "whatsapp" && it.text) { const ti = el("span", "tin", hm(it.t)); if (it.k === "me") { const c = el("span", "chk" + (later ? " read" : "")); c.innerHTML = ICO.ticks; ti.append(c); } b.append(ti); }
     const atts = (it.att || []).map(a => [a.p, a.kind]).concat(files.map(p => [p, ""]));
     if (atts.length) {
       const th = el("div", "thumbs"); const chips = el("div");
       for (const [p, k] of atts) { const c = fileChip(p, k); (c.tagName === "IMG" ? th : chips).append(c); }
       if (th.childNodes.length) w.append(th); if (chips.childNodes.length) w.append(chips);
     }
-    if (skin === "kakao") { if (lastOfMin && it.text) bl.append(el("div", "tm", hm(it.t))); }
+    if (skin === "kakao" && it.text && (lastOfMin || (it.k === "me" && !later))) { const c = el("div", "tmc"); if (it.k === "me" && !later) c.append(el("span", "un", "1")); if (lastOfMin) c.append(el("div", "tm", hm(it.t))); bl.append(c); }
     else if (skin !== "whatsapp" && (it.t - prevT > 300 || it === last)) w.append(el("div", "tm", hm(it.t)));
     prevT = it.t;
     log.append(w);
@@ -524,6 +603,7 @@ $("#main").addEventListener("scroll", () => { const m = $("#main"); if (ST.cur &
 async function sendMsg() {
   const t = $("#tx").value.trim();
   if (!t && !ST.atts.length) return;
+  emoClose(); emoSel = null;
   if (ST.atts.some(a => a.up)) return toast("올리는 중이에요. 잠깐만요");
   const p = { id: ST.cur, mode: ST.mode, text: t, atts: ST.atts.slice() };
   ST.pending.push(p); $("#tx").value = ""; ST.atts = []; drawAtts(); grow(); LS.set("draft-" + skey(ST.cur), "");
@@ -642,6 +722,18 @@ window.addEventListener("popstate", () => { if ($("#viewer").classList.contains(
 $("#go").onclick = sendMsg;
 $("#tx").addEventListener("input", () => { grow(); saveDraft(); $("#ft").classList.toggle("empty", !$("#tx").value.trim() && !ST.atts.length); });
 $("#cam").onclick = () => $("#cfile").click();
+// emoji panel (kakao/whatsapp skins): our own small grid, inserts at the cursor
+const EMOJI = "😀 😂 🥹 😊 😍 🥰 😘 😎 🤔 😅 😭 😢 😮 😴 🙏 👍 👏 🙌 💪 👀 ❤️ 🔥 🎉 ✅".split(" ");
+let emoSel = null;
+function emoClose() { const p = $("#emop"); if (p) p.hidden = true; const b = $("#emo"); if (b) b.setAttribute("aria-expanded", "false"); }
+["blur", "keyup", "click", "select", "input"].forEach(ev => $("#tx").addEventListener(ev, () => { const t = $("#tx"); emoSel = [t.selectionStart, t.selectionEnd]; }));
+$("#emo").onclick = () => {
+  const p = $("#emop"), open = p.hidden;
+  if (open && !p.childNodes.length) for (const e of EMOJI) { const b = el("button", null, e); b.type = "button"; b.setAttribute("aria-label", e);
+    b.onclick = () => { const t = $("#tx"), [a, z] = emoSel || [t.value.length, t.value.length]; t.value = t.value.slice(0, a) + e + t.value.slice(z); const c = a + e.length; emoSel = [c, c]; t.dispatchEvent(new Event("input")); t.focus(); t.setSelectionRange(c, c); }; p.append(b); }
+  p.hidden = !open; $("#emo").setAttribute("aria-expanded", String(open));
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#emop").hidden) emoClose(); });
 $("#tx").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); sendMsg(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#viewer").classList.contains("on")) history.back(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) (ST.cur ? loadChat(false) : loadList()); else saveDraft(); });
