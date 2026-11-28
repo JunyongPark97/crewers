@@ -79,6 +79,9 @@ textarea:focus,input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .drop.on{display:grid}
 .sheet{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:8}
 .sheet.on{display:flex}
+.pane .mem input{width:20px;height:20px;flex:none;padding:0;margin:0;accent-color:var(--acc)}
+.mem label{min-height:40px}.mem .mf{width:30px;height:30px;flex:none;font-size:16px;border-radius:10px}.mem .mn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:900px){.sheet{align-items:center}.pane{border-radius:20px;max-height:86vh;overflow:auto}}
 .pane{background:var(--bg);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
 .pane h2{margin:0 0 6px;font-size:19px}
 .pane p{margin:0 0 14px;color:var(--sub);font-size:14px}
@@ -829,7 +832,7 @@ async function loadChat(first, keepTop) {
     else w.append(el("div", "tm", "보내는 중…"));
     log.append(w);
   }
-  if (d.busy && d.partial) { const w = el("div", "msg them"); if (d.pwho) w.append(el("div", "who", d.pwho)); const b = el("div", "b"); richText(b, d.partial.replace(/\[그림:[^\]\n]*$/, "").replace(/\*\*([^*\n]*)$/, "$1")); b.append(el("i", "typing", " ●●●")); w.append(b); log.append(w); }
+  if (d.busy && d.partial) { const w = el("div", "msg them first"); const pw = d.pwho || (ST.list.find(x => x.id === ST.cur) || {}).name || ""; const mv = face(ST.list.find(x => x.name === pw) || { kind: "" }); mv.classList.add("mav"); w.append(mv); if (d.pwho) w.append(el("div", "who", d.pwho)); const b = el("div", "b tail tl"); richText(b, d.partial.replace(/\[그림:[^\]\n]*$/, "").replace(/\*\*([^*\n]*)$/, "$1")); b.append(el("i", "typing", " ●●●")); w.append(b); log.append(w); }
   else if (d.busy) { const t = el("div", "typing"); t.append(document.createTextNode("답을 쓰는 중 ")); t.append(el("i", null, "●●●")); log.append(t); }
   ST.fast = !!d.busy;
   const tb = el("button", null, ""); tb.id = "tobot"; tb.type = "button"; tb.onclick = () => { m.scrollTop = m.scrollHeight; tb.classList.remove("on"); };
@@ -851,7 +854,13 @@ async function sendMsg() {
   if (ST.atts.some(a => a.up)) return toast("올리는 중이에요. 잠깐만요");
   const p = { id: ST.cur, mode: ST.mode, text: t, atts: ST.atts.slice() };
   ST.pending.push(p); $("#tx").value = ""; ST.atts = []; drawAtts(); grow(); LS.set("draft-" + skey(ST.cur), "");
-  ST.sig = ""; loadChat(true); await deliver(p);
+  showPendingNow(p); ST.sig = ""; loadChat(true); await deliver(p);
+}
+function showPendingNow(p) {   // 서버 답을 기다리지 않고 지금 화면 끝에 '보내는 중' 말풍선
+  const m = $("#main"), log = m && m.querySelector(".log"); if (!log) return;
+  const em = log.querySelector(".empty"); if (em) em.remove();
+  const w = el("div", "msg me sending first"); const b = el("div", "b tail tl"); richText(b, (p.text ? p.text + (p.atts.length ? "\n" : "") : "") + (p.atts.length ? "📎 " + p.atts.map(a => a.name).join(", ") : "")); w.append(b); w.append(el("div", "tm", "보내는 중…"));
+  const tb = log.querySelector(".typing"); log.insertBefore(w, tb && tb.parentNode === log ? tb : null); translateDom(w); m.scrollTop = m.scrollHeight;
 }
 async function deliver(p) {
   try {
@@ -940,7 +949,7 @@ $("#rm").onclick = async () => {
 // ── 단톡방 만들기 ──
 function openRoomSheet() {
   $("#rName").value = ""; const box = $("#rMem"); box.textContent = "";
-  for (const s of ST.list) { const l = el("label"); const c = el("input"); c.type = "checkbox"; c.value = s.id; c.checked = true; l.append(c, document.createTextNode(" " + s.name + (s.role ? " · " + s.role : ""))); box.append(l); }
+  for (const s of ST.list) { const l = el("label"); const c = el("input"); c.type = "checkbox"; c.value = s.id; c.checked = true; const f = face(s); f.classList.add("mf"); l.append(c, f, el("span", "mn", s.name + (s.role ? " · " + s.role : ""))); box.append(l); }
   sheet("#sRoom", true);
 }
 $("#rMk").onclick = async () => {
