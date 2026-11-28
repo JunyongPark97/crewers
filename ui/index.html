@@ -96,6 +96,9 @@ body.L-channel .st{border-radius:10px;padding:10px 12px}
 body.L-channel .st b::before{content:"# ";color:var(--sub)}
 body.L-channel .av{width:36px;height:36px;font-size:20px}
 #side{display:none}
+.tabs{display:flex;gap:6px;padding:10px 16px 0}.tabs button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px;font-weight:600;font-size:14px}.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.who{font-size:12px;color:var(--sub);margin:0 6px 2px}.mem{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}.mem label{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);margin:0}
+.bell{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px}
 @media (min-width:760px){body.L-channel .app{max-width:1100px;display:grid;grid-template-columns:300px 1fr;grid-template-rows:auto 1fr auto}
  body.L-channel header{grid-column:1 / 3}
  body.L-channel #side{display:block;grid-row:2 / 4;overflow-y:auto;border-right:1px solid var(--line)}
@@ -108,7 +111,7 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
   <header id="hd">
     <button class="ib" id="back" aria-label="뒤로" hidden>‹</button>
     <h1 id="ttl">우리 팀</h1>
-    <button class="pill" id="add">직원 추가</button>
+    <button class="pill" id="add">초대</button>
     <button class="ib" id="more" aria-label="직원 메뉴" hidden>…</button>
   </header>
   <nav id="side"></nav>
@@ -126,12 +129,20 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
 </div>
 
 <div class="sheet" id="sAdd"><div class="pane" role="dialog" aria-labelledby="hAdd">
-  <h2 id="hAdd">새 직원 만들기</h2>
+  <h2 id="hAdd">직원 초대</h2>
   <p>비서에게 "이런 일 할 직원 만들어 줘"라고 말해도 돼요. 얼굴 그림은 비서가 그려 줘요.</p>
   <label for="fName">이름</label><input id="fName" maxlength="30" placeholder="예: 토리">
   <label for="fRole">하는 일</label><input id="fRole" maxlength="60" placeholder="예: 장보기 목록·가계부 정리">
-  <label for="fTone">말투</label><input id="fTone" maxlength="60" placeholder="예: 친구처럼 다정한 반말">
+  <label for="fTone">말투 (안 써도 돼요)</label><input id="fTone" maxlength="60" placeholder="예: 친구처럼 다정한 반말">
   <div class="acts"><button class="ghost" data-close>닫기</button><button class="pill" id="mk">만들기</button></div>
+</div></div>
+
+<div class="sheet" id="sRoom"><div class="pane" role="dialog" aria-labelledby="hRoom">
+  <h2 id="hRoom">단톡방 만들기</h2>
+  <p>여러 직원을 한 방에 넣어요. @이름 으로 부르면 그 직원이 답하고, 안 부르면 모두 차례로 답해요.</p>
+  <label for="rName">방 이름</label><input id="rName" maxlength="30" placeholder="예: 광고 회의">
+  <label>함께할 직원</label><div class="mem" id="rMem"></div>
+  <div class="acts"><button class="ghost" data-close>닫기</button><button class="pill" id="rMk">만들기</button></div>
 </div></div>
 
 <div class="sheet" id="sDel"><div class="pane" role="dialog" aria-labelledby="hDel">
@@ -151,7 +162,7 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
 const $ = s => document.querySelector(s);
 const LS = { get(k, d) { try { const v = localStorage.getItem("crewers-" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem("crewers-" + k, JSON.stringify(v)); } catch (e) {} } };
-const ST = { ui: {}, list: [], max: 6, cur: null, n: 300, busy: false, atts: [], timer: null, sig: "", pending: [], seen: LS.get("seen", {}), lastCount: 0 };
+const ST = { tab: LS.get("tab", "staff"), rooms: [], mode: "staff", ui: {}, list: [], max: 6, cur: null, n: 300, busy: false, atts: [], timer: null, sig: "", pending: [], seen: LS.get("seen", {}), lastCount: 0 };
 const IMG_EXT = /\.(png|jpe?g|gif|webp|heic|svg)$/i;
 const FILE_EXT = /\.(pdf|txt|md|csv|tsv|json|docx|xlsx|pptx|hwpx|zip|doc|xls|ppt|hwp|rtf)$/i;
 const VIEW_EXT = /\.(pdf|txt|md|csv|tsv|json|yaml|yml|swift|py|js|ts|html|css|png|jpe?g|gif|webp|heic|svg|mp4|mov|m4v|webm)$/i;
@@ -229,44 +240,63 @@ function drawList(L) {
     const tx = el("div", "tx"); tx.append(el("b", null, s.name)); tx.append(el("small", null, s.last || (!s.named ? "이름을 지어 주세요" : s.role) || "아직 대화가 없어요"));
     b.append(tx);
     if (s.busy) b.append(el("span", "dot", "답하는 중"));
-    else if (s.lk === "them" && s.lt > (ST.seen[s.id] || 0) && ST.cur !== s.id) b.append(el("span", "badge", "새"));
-    b.onclick = () => openRoom(s.id);
+    else if (s.lk === "them" && s.lt > (ST.seen[s.id] || 0) && !(ST.cur === s.id && ST.mode === "staff")) b.append(el("span", "badge", "새"));
+    b.onclick = () => openRoom(s.id, "staff");
+    L.append(b);
+  }
+}
+function drawRooms(L) {
+  if (!ST.rooms.length) L.append(el("div", "empty", "단톡방이 아직 없어요. '방 만들기'로 여러 직원을 한 방에 넣어 보세요."));
+  for (const r of ST.rooms) {
+    const b = el("button", "st"); b.type = "button";
+    b.append(el("div", "av", "👥"));
+    const tx = el("div", "tx"); tx.append(el("b", null, r.name)); tx.append(el("small", null, r.last ? (r.lwho ? r.lwho + ": " : "") + r.last : r.members.map(m => m.name).join(", ")));
+    b.append(tx);
+    if (r.busy) b.append(el("span", "dot", "답하는 중"));
+    else if (r.lwho && r.lwho !== "me" && r.lt > (ST.seen["room:" + r.id] || 0)) b.append(el("span", "badge", "새"));
+    b.onclick = () => openRoom(r.id, "room");
     L.append(b);
   }
 }
 async function loadList() {
   try { const d = await api("/api/staff"); ST.list = d.staff; ST.max = d.max; WORK = d.work || WORK; } catch (e) { return toast(e.message); }
+  try { ST.rooms = (await api("/api/rooms")).rooms; } catch (e) { ST.rooms = []; }
   const sd = $("#side"); sd.textContent = ""; const L2 = el("div", "list"); drawList(L2); sd.append(L2);
   if (ST.cur) { head(); return; }
   const m = $("#main"); m.textContent = "";
-  const L = el("div", "list"); drawList(L); m.append(L);
+  const tabs = el("div", "tabs"); for (const [k, lab] of [["staff", "직원"], ["rooms", "단톡방"]]) { const b = el("button", ST.tab === k ? "on" : "", lab); b.onclick = () => { ST.tab = k; LS.set("tab", k); loadList(); }; tabs.append(b); } m.append(tabs);
+  const L = el("div", "list"); (ST.tab === "rooms" ? drawRooms : drawList)(L); m.append(L);
+  if (ST.tab === "rooms") { const q = el("div", "note"); const b = el("button", "pill", "방 만들기"); b.onclick = openRoomSheet; q.append(b); m.append(q); }
+  if (ST.push) { const q = el("div", "note"); const b = el("button", "bell", ST.pushOn ? "🔔 폰 알림 켜짐" : "🔔 폰 알림 켜기"); b.onclick = enablePush; q.append(b); m.append(q); }
   m.append(el("div", "note", "처음이면 비서와 먼저 이야기해 보세요. 결제·게시·제출은 직원이 하지 않고 직접 눌러요."));
   if (ST.qr) { const q = el("div", "note"); const b = el("button", "ghost", "📱 폰에서 열기 · Open on phone"); b.onclick = () => view("/api/qr", "폰 카메라로 찍어 주세요 · Scan with your phone", "img", null); q.append(b); m.append(q); }
   $("#add").disabled = ST.list.length >= ST.max;
 }
 function head() {
-  const s = ST.list.find(x => x.id === ST.cur);
-  $("#ttl").textContent = ST.cur ? (s ? s.name : "") : (ST.ui.team || "우리 팀");
+  const s = ST.mode === "room" ? null : ST.list.find(x => x.id === ST.cur), r = ST.mode === "room" ? ST.rooms.find(x => x.id === ST.cur) : null;
+  $("#ttl").textContent = ST.cur ? (r ? "👥 " + r.name : s ? s.name : "") : (ST.ui.team || "우리 팀");
   $("#back").hidden = !ST.cur; $("#more").hidden = !ST.cur || (s && (s.kind === "비서" || s.kind === "보안")); $("#add").hidden = !!ST.cur; $("#ft").hidden = !ST.cur;
 }
 
 // ── chat ──
-async function openRoom(id) {
+async function openRoom(id, mode) {
   if (ST.cur) saveDraft();
   if (ST.cur) history.replaceState({ room: id }, ""); else history.pushState({ room: id }, "");
-  ST.cur = id; ST.sig = ""; ST.n = 300; ST.atts = []; drawAtts(); head(); $("#main").textContent = "";
-  $("#tx").value = LS.get("draft-" + id, ""); grow();
-  ST.newFrom = ST.seen[id] || 0;
+  ST.mode = mode || "staff"; ST.cur = id; ST.sig = ""; ST.n = 300; ST.atts = []; drawAtts(); head(); $("#main").textContent = "";
+  $("#tx").value = LS.get("draft-" + skey(id), ""); grow();
+  ST.newFrom = ST.seen[skey(id)] || 0;
   await loadChat(true);
   clearInterval(ST.timer); ST.tick = 0; ST.timer = setInterval(() => { ST.tick++; if (!document.hidden && (ST.fast || ST.tick % 4 === 0)) loadChat(false); }, 500);
 }
-function leaveRoom() { saveDraft(); markSeen(); ST.cur = null; clearInterval(ST.timer); head(); loadList(); }
-function saveDraft() { if (ST.cur) LS.set("draft-" + ST.cur, $("#tx").value); }
-function markSeen() { if (!ST.cur) return; ST.seen[ST.cur] = Date.now() / 1000; LS.set("seen", ST.seen); }
+function leaveRoom() { saveDraft(); markSeen(); ST.cur = null; ST.mode = "staff"; clearInterval(ST.timer); head(); loadList(); }
+function saveDraft() { if (ST.cur) LS.set("draft-" + skey(ST.cur), $("#tx").value); }
+function skey(id, mode) { return (mode || ST.mode) === "room" ? "room:" + id : id; }
+function markSeen() { if (!ST.cur) return; const k = skey(ST.cur), t = Date.now() / 1000; if ((ST.seen[k] || 0) > t - 2) return; ST.seen[k] = t; LS.set("seen", ST.seen); post("/api/seen", { key: k, t }).catch(() => {}); }
+async function loadSeen() { try { const d = await api("/api/seen"); for (const k in d) ST.seen[k] = Math.max(ST.seen[k] || 0, d[k]); } catch (e) {} }
 
 async function loadChat(first, keepTop) {
   if (!ST.cur) return;
-  let d; try { d = await api("/api/chat?id=" + encodeURIComponent(ST.cur) + "&n=" + ST.n); } catch (e) { return toast(e.message); }
+  let d; try { d = await api((ST.mode === "room" ? "/api/room?id=" : "/api/chat?id=") + encodeURIComponent(ST.cur) + "&n=" + ST.n); } catch (e) { return toast(e.message); }
   const last = d.items[d.items.length - 1];
   const sig = d.items.length + ":" + (last ? last.t + (last.text || "").length : 0) + ":" + d.busy + ":" + ST.pending.length + ":" + ST.n + ":" + (d.partial || "").length;
   if (sig === ST.sig) return; ST.sig = sig;
@@ -279,6 +309,7 @@ async function loadChat(first, keepTop) {
     if (it.k === "tool") { log.append(el("div", "tool", "· " + it.text + (it.n > 1 ? " ×" + it.n : ""))); continue; }
     if (!newShown && ST.newFrom && it.k === "them" && it.t > ST.newFrom) { log.append(el("div", "newline", "여기부터 새 메시지")); newShown = true; }
     const w = el("div", "msg " + it.k); const b = el("div", "b");
+    if (it.who && ST.mode === "room") w.append(el("div", "who", it.who));
     const files = it.text ? richText(b, it.text) : [];
     if (it.text) w.append(b);
     const atts = (it.att || []).map(a => [a.p, a.kind]).concat(files.map(p => [p, ""]));
@@ -297,7 +328,7 @@ async function loadChat(first, keepTop) {
     else w.append(el("div", "tm", "보내는 중…"));
     log.append(w);
   }
-  if (d.busy && d.partial) { const w = el("div", "msg them"); const b = el("div", "b"); richText(b, d.partial.replace(/\[그림:[^\]\n]*$/, "").replace(/\*\*([^*\n]*)$/, "$1")); b.append(el("i", "typing", " ●●●")); w.append(b); log.append(w); }
+  if (d.busy && d.partial) { const w = el("div", "msg them"); if (d.pwho) w.append(el("div", "who", d.pwho)); const b = el("div", "b"); richText(b, d.partial.replace(/\[그림:[^\]\n]*$/, "").replace(/\*\*([^*\n]*)$/, "$1")); b.append(el("i", "typing", " ●●●")); w.append(b); log.append(w); }
   else if (d.busy) { const t = el("div", "typing"); t.append(document.createTextNode("답을 쓰는 중 ")); t.append(el("i", null, "●●●")); log.append(t); }
   ST.fast = !!d.busy;
   const tb = el("button", null, ""); tb.id = "tobot"; tb.type = "button"; tb.onclick = () => { m.scrollTop = m.scrollHeight; tb.classList.remove("on"); };
@@ -315,13 +346,13 @@ async function sendMsg() {
   const t = $("#tx").value.trim();
   if (!t && !ST.atts.length) return;
   if (ST.atts.some(a => a.up)) return toast("올리는 중이에요. 잠깐만요");
-  const p = { id: ST.cur, text: t, atts: ST.atts.slice() };
-  ST.pending.push(p); $("#tx").value = ""; ST.atts = []; drawAtts(); grow(); LS.set("draft-" + ST.cur, "");
+  const p = { id: ST.cur, mode: ST.mode, text: t, atts: ST.atts.slice() };
+  ST.pending.push(p); $("#tx").value = ""; ST.atts = []; drawAtts(); grow(); LS.set("draft-" + skey(ST.cur), "");
   ST.sig = ""; loadChat(true); await deliver(p);
 }
 async function deliver(p) {
   try {
-    await post("/api/send", { id: p.id, text: p.text, photos: p.atts.filter(a => a.img).map(a => a.path), files: p.atts.filter(a => !a.img).map(a => a.path) });
+    await post(p.mode === "room" ? "/api/room/send" : "/api/send", { id: p.id, text: p.text, photos: p.atts.filter(a => a.img).map(a => a.path), files: p.atts.filter(a => !a.img).map(a => a.path) });
     ST.pending = ST.pending.filter(q => q !== p); ST.fast = true;
   } catch (e) { p.fail = true; toast("못 보냈어요: " + e.message); }
   ST.sig = ""; if (p.id === ST.cur) loadChat(true); loadList();
@@ -395,11 +426,35 @@ $("#mk").onclick = async () => {
   catch (e) { toast(e.message); }
   $("#mk").disabled = false;
 };
-$("#more").onclick = () => { const s = ST.list.find(x => x.id === ST.cur); $("#pDel").textContent = `${s ? s.name : "이 직원"}을(를) 내보낼까요? 직원 소개서는 '보관함'에 남겨 둬요.`; sheet("#sDel", true); };
+$("#more").onclick = async () => {
+  if (ST.mode === "room") { if (!confirm("이 단톡방을 지울까요? (직원은 그대로 있어요)")) return; try { await post("/api/room/del", { id: ST.cur }); toast("방을 지웠어요"); history.back(); } catch (e) { toast(e.message); } return; } const s = ST.list.find(x => x.id === ST.cur); $("#pDel").textContent = `${s ? s.name : "이 직원"}을(를) 내보낼까요? 직원 소개서는 '보관함'에 남겨 둬요.`; sheet("#sDel", true); };
 $("#rm").onclick = async () => {
   try { await post("/api/staff/del", { id: ST.cur }); sheet("#sDel", false); toast("내보냈어요"); history.back(); }
   catch (e) { toast(e.message); }
 };
+
+// ── 단톡방 만들기 ──
+function openRoomSheet() {
+  $("#rName").value = ""; const box = $("#rMem"); box.textContent = "";
+  for (const s of ST.list) { const l = el("label"); const c = el("input"); c.type = "checkbox"; c.value = s.id; c.checked = true; l.append(c, document.createTextNode(" " + s.name + (s.role ? " · " + s.role : ""))); box.append(l); }
+  sheet("#sRoom", true);
+}
+$("#rMk").onclick = async () => {
+  const mem = [...document.querySelectorAll("#rMem input:checked")].map(x => x.value);
+  try { const d = await post("/api/room/add", { name: $("#rName").value, members: mem }); sheet("#sRoom", false); toast("단톡방을 만들었어요"); await loadList(); openRoom(d.id, "room"); } catch (e) { toast(e.message); }
+};
+
+// ── 폰 알림(설치에 cryptography 가 있으면) ──
+async function checkPush() { try { const d = await api("/api/push/key"); ST.push = d.ok && "serviceWorker" in navigator && "PushManager" in window ? d.key : ""; if (ST.push) { const reg = await navigator.serviceWorker.getRegistration("/"); ST.pushOn = !!(reg && await reg.pushManager.getSubscription()); } } catch (e) { ST.push = ""; } }
+async function enablePush() {
+  try {
+    if ((await Notification.requestPermission()) !== "granted") return toast("알림이 허용되지 않았어요");
+    const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" }); await navigator.serviceWorker.ready;
+    const k = ST.push.replace(/-/g, "+").replace(/_/g, "/"); const raw = Uint8Array.from(atob(k + "===".slice((k.length + 3) % 4)), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    await post("/api/push/sub", { sub: sub.toJSON() }); ST.pushOn = true; toast("폰 알림을 켰어요"); loadList();
+  } catch (e) { toast("알림을 못 켰어요 (아이폰은 '홈 화면에 추가' 뒤에 돼요)"); }
+}
 
 // ── back / keys ──
 $("#back").onclick = () => history.back();
@@ -409,6 +464,7 @@ $("#tx").addEventListener("input", () => { grow(); saveDraft(); });
 $("#tx").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); sendMsg(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#viewer").classList.contains("on")) history.back(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) (ST.cur ? loadChat(false) : loadList()); else saveDraft(); });
+loadSeen(); checkPush().finally(() => { if (!ST.cur) loadList(); });
 fetch("/api/qr", { credentials: "same-origin", headers: { "X-Crewers": "1" } }).then(r => { ST.qr = r.ok; }).catch(() => {}).finally(() => loadUI().then(loadList)); setInterval(() => { if (!document.hidden) loadUI(); }, 30000); setInterval(() => { if (!document.hidden) loadList(); }, 5000);
 </script>
 </body>

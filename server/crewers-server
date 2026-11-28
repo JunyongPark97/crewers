@@ -60,14 +60,10 @@ COMMON = ("규칙: ① 일하는 곳은 {work} 안뿐이에요. 그 밖은 보�
           "⑤ 내 소개서는 {pf} 예요. 이름·역할·말투·얼굴이 정해지거나 바뀌면 그 파일의 '이름: …', '역할: …', '말투: …', '얼굴: …' 줄을 고쳐요. "
           "⑥ 그림을 보여 줄 때는 {ui}/previews/ 에 SVG나 PNG를 만들고, 답에 [그림: previews/파일이름] 을 한 줄로 적어요. 화면에 그림으로 보여요.")
 KIND_RULES = {
-    "비서": ("너는 사용자 팀의 비서예요. 첫 대화(온보딩)는 이 순서로 하나씩 물어요: "
-             "1) 비서인 너의 이름을 지어 달라고 하기 2) 팀 이름 3) 화면 형식 — 'previews/'에 그림 2~3안(지금 같은 채팅창 / 슬랙처럼 왼쪽 채널 목록형 / 큰 카드형)을 그려 보여 주고 고르게 하기 "
-             "4) 보안 직원 이름 5) 직원 얼굴 — 그림 몇 안을 그려 고르게 하기 6) 쓰는 화면 — 강조 색·글자 크기·알림. "
-             "고른 것은 {ui}/settings.json 에 {{\"team\": 팀 이름, \"layout\": \"chat\"|\"channel\"|\"cards\", \"accent\": \"#색\", \"font\": 글자 크기 숫자(15~20), \"notify\": true|false}} 로 적고, "
-             "직원 얼굴 그림은 {ui}/avatars/<직원 id>.svg 로 저장하고 그 직원 소개서의 '얼굴:' 줄에 avatars/<직원 id>.svg 를 적어요. "
-             "그다음 사용자가 하고 싶은 일(예: 앱 등록, 인스타 광고 A/B)을 같이 정리하고, 필요한 직원을 제안해요. 사용자가 좋다고 하면 {team}/<영문 소문자 id>.md 파일을 "
-             "'이름: …\n역할: …\n말투: …\n얼굴: …\n종류: 일반' 으로 만들어요. 그러면 바로 새 대화창이 생겨요. 직원은 모두 {max}명까지예요. "
-             "화면을 더 바꾸고 싶어 하면 '디자인' 직원을 만들자고 제안해요. 직원을 내보낼 때는 그 파일을 {archive}/ 로 옮겨요."),
+    "비서": ("너는 사용자 팀의 비서예요. 첫 대화는 짧게: 네 이름을 물어본 뒤 '누구를 초대할까요?' 하나만 물어요. "
+             "사용자가 말한 사람마다 {team}/<영문 소문자 id>.md 를 '이름: …\\n역할: …\\n말투: …\\n얼굴: \\n종류: 일반' 으로 만들어요(바로 대화창이 생겨요). 직원은 {max}명까지예요. "
+             "단톡방은 화면의 '단톡방' 탭에서 만들고, 단톡방에서는 @이름 으로 불러요. 화면 모양·색·얼굴은 사용자가 원할 때만 {ui}/settings.json·{ui}/avatars/ 로 바꿔요. "
+             "직원을 내보낼 때는 그 파일을 {archive}/ 로 옮겨요."),
     "보안": ("너는 사용자 팀의 보안 담당이에요. {work} 안만 봐요. 하는 일: 팀 직원이 만든 파일에 비밀번호·카드 번호·인증 코드·개인정보가 적혀 있지 않은지, "
              "직원이 결제·게시·제출을 하려 하지 않았는지, 내려받은 파일이 이상하지 않은지 살펴보고 쉬운 말로 알려 줘요. 고치지는 말고 알려만 줘요. 처음 대화에서는 이름부터 물어요."),
     "디자인": ("너는 사용자 팀의 화면 디자인 담당이에요. {ui}/settings.json(팀 이름·화면 형식·색·글자 크기)과 {ui}/avatars/ 를 고쳐 화면을 바꿔요. 화면 코드는 고칠 수 없어요. "
@@ -222,20 +218,24 @@ def _env():
             **({} if CONF == "default" else {"CLAUDE_CONFIG_DIR": CONF})}   # "default" = developer test with your normal config
 
 
-def run_one(s, text):
-    d, pf = persona_of(s["id"])
+def sysprompt(sid, extra=""):
+    d, pf = persona_of(sid)
     if d is None:
-        return
+        return None, None
     f = dict(work=WORK, ui=UI, team=TEAM, archive=ARCHIVE, pf=pf, max=MAX_STAFF)
-    sysp = KIND_RULES[d["kind"]].format(**f) + " " + COMMON.format(**f) + \
-        f" 지금 너: 이름 {d['name'] or '(아직 없음 — 먼저 물어요)'}, 역할 {d['role'] or '(아직 없음)'}, 말투 {d['tone'] or '(아직 없음)'}."
-    first = not os.path.exists(os.path.join(PROJ, s["session"] + ".jsonl"))
+    return (KIND_RULES[d["kind"]].format(**f) + " " + COMMON.format(**f) + extra +
+            f" 지금 너: 이름 {d['name'] or '(아직 없음 — 먼저 물어요)'}, 역할 {d['role'] or '(아직 없음)'}, 말투 {d['tone'] or '(아직 없음)'}."), d
+
+
+def run_claude(session, sysp, text, pkey, who):
+    """claude -p 한 번(세션 이어 쓰기). 쓰는 동안 PARTIAL[pkey] 에 흘려 넣고, 끝나면 답 글을 돌려줌"""
+    first = not os.path.exists(os.path.join(PROJ, session + ".jsonl"))
     cmd = [CLAUDE, "-p", "--model", MODEL, "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--append-system-prompt", sysp]
-    cmd += ["--session-id", s["session"]] if first else ["--resume", s["session"]]
-    sid = s["id"]
-    t0 = time.time(); t_first = None
+    cmd += ["--session-id", session] if first else ["--resume", session]
+    t0 = time.time(); t_first = None; out = []
     try:
-        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=WORK, env=_env(), bufsize=1)
+        errf = open(CT + "/claude-stderr.log", "a")   # stderr to a file so a full pipe can never stall claude
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errf, text=True, cwd=WORK, env=_env(), bufsize=1)
         p.stdin.write(text); p.stdin.close()
         killer = threading.Timer(900, p.kill); killer.start()
         for ln in p.stdout:   # stream the reply to the screen as it is written (kept in memory only)
@@ -246,25 +246,204 @@ def run_one(s, text):
             if ev.get("type") == "stream_event":
                 e = ev.get("event") or {}
                 if e.get("type") == "message_start":
-                    PARTIAL[sid] = ""
+                    PARTIAL[pkey] = ""
                 elif e.get("type") == "content_block_delta" and (e.get("delta") or {}).get("type") == "text_delta":
                     t_first = t_first or time.time()
-                    PARTIAL[sid] = (PARTIAL.get(sid, "") + e["delta"].get("text", ""))[-8000:]
+                    PARTIAL[pkey] = (PARTIAL.get(pkey, "") + e["delta"].get("text", ""))[-8000:]
             elif ev.get("type") == "assistant":
-                PARTIAL[sid] = ""
-        rc = p.wait(); killer.cancel()
+                PARTIAL[pkey] = ""
+                for x in (ev.get("message") or {}).get("content") or []:
+                    if isinstance(x, dict) and x.get("type") == "text" and x.get("text", "").strip():
+                        out.append(x["text"])
+        rc = p.wait(); killer.cancel(); errf.close()
         if rc != 0:
-            log("claude rc", rc, (p.stderr.read() or "")[-300:].replace("\n", " "))
+            log("claude rc", rc, "(see server/claude-stderr.log)")
     except Exception as e:
-        log("claude run", sid, e)
+        log("claude run", who, e)
     finally:
-        PARTIAL.pop(sid, None)
+        PARTIAL.pop(pkey, None)
         try:   # timing only, never message text
             fd = os.open(CT + "/timing.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
             with os.fdopen(fd, "a") as f:
-                f.write(json.dumps({"t": int(t0), "who": sid, "first_s": round(t_first - t0, 1) if t_first else None, "end_s": round(time.time() - t0, 1)}) + "\n")
+                f.write(json.dumps({"t": int(t0), "who": who, "first_s": round(t_first - t0, 1) if t_first else None, "end_s": round(time.time() - t0, 1)}) + "\n")
         except OSError:
             pass
+    return "\n\n".join(out).strip()
+
+
+def run_one(s, text):
+    sysp, _d = sysprompt(s["id"])
+    if sysp:
+        reply = run_claude(s["session"], sysp, text, s["id"], s["id"])
+        if reply:
+            push_notify(_d["name"] or s["id"], reply)
+
+
+# ── 단톡방(v2): 여러 직원이 한 방에서. 사람 말 → @부른 직원(없으면 모두) 차례로 답 → 직원이 @다른 직원을 부르면 이어서(사람 말 없이 3번까지) ──
+ROOMS_F = CT + "/rooms.json"
+ROOM_DIR = CT + "/rooms"
+ROOM_HOPS = 3
+ROOMQ = {}
+
+
+def rooms_load():
+    try:
+        d = json.load(open(ROOMS_F))
+        return d if isinstance(d, dict) else {"rooms": [], "sessions": {}}
+    except Exception:
+        return {"rooms": [], "sessions": {}}
+
+
+def rooms_save(d):
+    fd = os.open(ROOMS_F + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(ROOMS_F + ".tmp", ROOMS_F)
+
+
+def room_by(rid):
+    return next((r for r in rooms_load()["rooms"] if r.get("id") == rid), None)
+
+
+def room_log(rid):
+    try:
+        L = open(os.path.join(ROOM_DIR, rid + ".jsonl"), encoding="utf-8").read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for ln in L:
+        try:
+            out.append(json.loads(ln))
+        except Exception:
+            pass
+    return out
+
+
+def room_add_line(rid, item):
+    with LOCK:
+        os.makedirs(ROOM_DIR, mode=0o700, exist_ok=True)
+        fd = os.open(os.path.join(ROOM_DIR, rid + ".jsonl"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a") as f:
+            f.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+
+def _names():
+    out = {}
+    for st in staff_load():
+        d, _pf = persona_of(st["id"])
+        if d:
+            out[st["id"]] = d["name"] or {"비서": "비서", "보안": "보안"}.get(d["kind"], st["id"])
+    return out
+
+
+def _mentions(text, members, names):
+    hit = []
+    for m in members:
+        nm = names.get(m, m)
+        if re.search(r"@\s?(" + re.escape(nm) + "|" + re.escape(m) + r")(?![\w가-힣])", text or ""):
+            hit.append(m)
+    return hit
+
+
+def room_turn(rid, agent, hop):
+    r = room_by(rid)
+    if not r or agent not in r.get("members", []):
+        return
+    names = _names()
+    log_ = room_log(rid)
+    d = rooms_load()
+    key = f"{rid}:{agent}"
+    seen = int((d.get("seen") or {}).get(key, 0))
+    new = log_[seen:]
+    lines = [("나(사용자)" if x.get("who") == "me" else names.get(x.get("who"), x.get("who"))) + ": " + str(x.get("text", ""))[:3000] for x in new]
+    others = ", ".join(names.get(m, m) for m in r["members"] if m != agent)
+    extra = (f" 지금은 단톡방 '{r.get('name', '')}'이에요. 같이 있는 직원: {others}. 다른 직원에게 일을 넘기려면 @이름 으로 불러요. "
+             "할 말이 없으면 '패스' 한 단어만 써요. 짧게 답해요.")
+    sysp, _dd = sysprompt(agent, extra)
+    if not sysp:
+        return
+    sess = (d.setdefault("sessions", {})).get(key)
+    if not sess:
+        with LOCK:
+            d = rooms_load(); sess = d.setdefault("sessions", {}).setdefault(key, str(uuid.uuid4())); rooms_save(d)
+    prompt = "[단톡방 새 대화]\n" + "\n".join(lines[-40:]) + "\n— 네 차례예요."
+    reply = run_claude(sess, sysp, prompt, "room:" + rid, agent)
+    with LOCK:
+        d = rooms_load(); d.setdefault("seen", {})[key] = len(room_log(rid)); rooms_save(d)
+    if reply and reply.strip() not in ("패스", "pass", "Pass"):
+        room_add_line(rid, {"who": agent, "t": int(time.time()), "text": reply[:8000]})
+        with LOCK:
+            d = rooms_load(); d.setdefault("seen", {})[key] = len(room_log(rid)); rooms_save(d)
+        push_notify(f"{r.get('name', '')} · {names.get(agent, agent)}", reply)
+        if hop < ROOM_HOPS:
+            for m in _mentions(reply, [x for x in r["members"] if x != agent], names):
+                room_enqueue(rid, m, hop + 1)
+
+
+def room_worker(rid):
+    while True:
+        with LOCK:
+            q = ROOMQ.get(rid) or []
+            if not q:
+                BUSY.pop("room:" + rid, None)
+                return
+            agent, hop = q.pop(0)
+            ROOM_WHO[rid] = agent
+        room_turn(rid, agent, hop)
+        ROOM_WHO.pop(rid, None)
+
+
+ROOM_WHO = {}
+
+
+def room_enqueue(rid, agent, hop):
+    with LOCK:
+        q = ROOMQ.setdefault(rid, [])
+        if any(a == agent for a, _h in q):
+            return
+        q.append((agent, hop))
+        if ("room:" + rid) in BUSY:
+            return
+        BUSY["room:" + rid] = time.time()
+    threading.Thread(target=room_worker, args=(rid,), daemon=True).start()
+
+
+# ── 폰 이어쓰기(v2): 읽은 위치를 서버에 — 어느 기기에서 열어도 같은 곳부터 ──
+SEEN_F = CT + "/seen.json"
+
+
+def seen_load():
+    try:
+        d = json.load(open(SEEN_F))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def seen_set(key, t):
+    with LOCK:
+        d = seen_load()
+        d[str(key)[:60]] = max(float(d.get(key, 0)), float(t))
+        fd = os.open(SEEN_F + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(d, f)
+        os.replace(SEEN_F + ".tmp", SEEN_F)
+
+
+# ── 폰 알림(v2, 선택): server/push.py 와 cryptography 가 있으면 켜짐 ──
+try:
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import push as PUSH
+except Exception:
+    PUSH = None
+
+
+def push_notify(title, body):
+    try:
+        if PUSH and PUSH.available():
+            threading.Thread(target=PUSH.notify, args=(CT, str(title)[:60], re.sub(r"\s+", " ", str(body))[:120], "crewers"), daemon=True).start()
+    except Exception:
+        pass
 
 
 def worker(sid):
@@ -668,6 +847,13 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, open(PAGE, "rb").read(), "text/html; charset=utf-8")
             except OSError:
                 return self._err(500, "no page")
+        if u.path == "/sw.js":   # push service worker (only if installed)
+            if not self._guard():
+                return
+            try:
+                return self._send(200, open(CT + "/ui/sw.js", "rb").read(), "application/javascript; charset=utf-8", {"Service-Worker-Allowed": "/"})
+            except OSError:
+                return self._err(404, "no sw")
         if not self._guard():
             return
         if u.path == "/api/staff":
@@ -700,6 +886,29 @@ class H(BaseHTTPRequestHandler):
             import mimetypes
             ct = "image/svg+xml" if rp.lower().endswith(".svg") else (mimetypes.guess_type(rp)[0] or "application/octet-stream")
             return self._send(200, open(rp, "rb").read(), ct, {"Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'", "Cache-Control": "no-cache"})
+        if u.path == "/api/rooms":
+            names = _names(); out = []
+            for r in rooms_load()["rooms"]:
+                L = room_log(r["id"]); last = L[-1] if L else {}
+                out.append({"id": r["id"], "name": r.get("name", ""), "members": [{"id": m, "name": names.get(m, m)} for m in r.get("members", []) if m in names],
+                            "busy": ("room:" + r["id"]) in BUSY, "last": str(last.get("text", ""))[:80], "lt": last.get("t", 0),
+                            "lwho": "me" if last.get("who") == "me" else names.get(last.get("who"), "")})
+            return self._send(200, {"rooms": out})
+        if u.path == "/api/room":
+            r = room_by((q.get("id") or [""])[0])
+            if not r:
+                return self._err(404, "no room")
+            names = _names(); rid = r["id"]
+            items = [{"k": "me" if x.get("who") == "me" else "them", "who": "" if x.get("who") == "me" else names.get(x.get("who"), x.get("who")),
+                      "wid": x.get("who"), "t": x.get("t", 0), "text": str(x.get("text", ""))[:8000], "att": x.get("att") or []} for x in room_log(rid)[-300:]]
+            return self._send(200, {"id": rid, "name": r.get("name", ""), "busy": ("room:" + rid) in BUSY, "items": items,
+                                    "partial": PARTIAL.get("room:" + rid, ""), "pwho": names.get(ROOM_WHO.get(rid), ""),
+                                    "members": [{"id": m, "name": names.get(m, m)} for m in r.get("members", []) if m in names]})
+        if u.path == "/api/seen":
+            return self._send(200, seen_load())
+        if u.path == "/api/push/key":
+            ok = bool(PUSH and PUSH.available())
+            return self._send(200, {"ok": ok, "key": PUSH.vapid_public_key(CT) if ok else ""})
         if u.path == "/api/chat":
             s = staff_by((q.get("id") or [""])[0])
             if not s:
@@ -788,12 +997,65 @@ class H(BaseHTTPRequestHandler):
                     "\n".join([f"(사진: {p})" for p in photos] + [f"(파일: {p})" for p in files])
             queued = enqueue(s["id"], msg)
             return self._send(200, {"ok": True, "queued": queued})
+        if u.path == "/api/seen":
+            k = str(body.get("key", ""))
+            if not re.match(r"^(room:)?[\w-]{1,40}$", k):
+                return self._err(400, "key")
+            try:
+                seen_set(k, float(body.get("t", 0)))
+            except (TypeError, ValueError):
+                return self._err(400, "t")
+            return self._send(200, {"ok": True})
+        if u.path == "/api/room/add":
+            names = _names()
+            mem = [m for m in (body.get("members") or [])[:MAX_STAFF] if m in names]
+            if not mem:
+                return self._err(400, "누구를 넣을지 골라 주세요")
+            with LOCK:
+                d = rooms_load()
+                if len(d["rooms"]) >= 20:
+                    return self._err(409, "방은 20개까지예요")
+                rid = "r" + secrets.token_hex(3)
+                d["rooms"].append({"id": rid, "name": _one_line(body.get("name"), 30) or "단톡방", "members": mem, "t": int(time.time())})
+                rooms_save(d)
+            return self._send(200, {"ok": True, "id": rid})
+        if u.path == "/api/room/del":
+            rid = str(body.get("id", ""))
+            if ("room:" + rid) in BUSY:
+                return self._err(409, "답하는 중이에요")
+            with LOCK:
+                d = rooms_load(); d["rooms"] = [r for r in d["rooms"] if r.get("id") != rid]; rooms_save(d)
+            return self._send(200, {"ok": True})
+        if u.path == "/api/room/send":
+            r = room_by(str(body.get("id", "")))
+            if not r:
+                return self._err(404, "no room")
+            msg = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(body.get("text", "")).replace("\r\n", "\n")).strip()[:20000]
+            photos = [p for p in (safe_upload(x) for x in (body.get("photos") or [])[:10]) if p]
+            files = [p for p in (safe_file(x) for x in (body.get("files") or [])[:10]) if p and p.startswith(os.path.realpath(UPLOADS) + os.sep)]
+            if not msg and not photos and not files:
+                return self._err(400, "empty")
+            full = msg + ("\n" if msg and (photos or files) else "") + "\n".join([f"(사진: {p})" for p in photos] + [f"(파일: {p})" for p in files])
+            att = [{"p": p, "n": os.path.basename(p), "kind": kind_of(p)} for p in photos + files]
+            room_add_line(r["id"], {"who": "me", "t": int(time.time()), "text": full, "att": att})
+            names = _names()
+            targets = _mentions(msg, r["members"], names) or [m for m in r["members"] if m in names]
+            for m in targets:
+                room_enqueue(r["id"], m, 0)
+            return self._send(200, {"ok": True, "to": [names.get(m, m) for m in targets]})
+        if u.path == "/api/push/sub":
+            ok = bool(PUSH and PUSH.available() and PUSH.add_subscription(CT, body.get("sub") or {}))
+            return self._send(200 if ok else 400, {"ok": ok})
+        if u.path == "/api/push/off":
+            if PUSH:
+                PUSH.remove_all(CT)
+            return self._send(200, {"ok": True})
         if u.path == "/api/staff/add":   # 화면에서 바로 만들기(비서에게 말해서 만드는 것과 같은 결과)
             if len(staff_load()) >= MAX_STAFF:
                 return self._err(409, f"직원은 {MAX_STAFF}명까지 둘 수 있어요")
             sid = "s" + secrets.token_hex(3)
             body_ = "\n".join([f"이름: {_one_line(body.get('name'), 30)}", f"역할: {_one_line(body.get('role'), 60)}",
-                                f"말투: {_one_line(body.get('tone'), 60)}", "얼굴: ", "종류: 일반"]) + "\n"
+                                f"말투: {_one_line(body.get('tone'), 60) or '친절하고 짧게'}", "얼굴: ", "종류: 일반"]) + "\n"
             fd = os.open(os.path.join(TEAM, sid + ".md"), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(body_)

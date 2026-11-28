@@ -30,6 +30,8 @@ install -m 700 "$SRC/server/crewers-server" "$CK/server/crewers-server"
 install -m 700 "$SRC/server/guard" "$CK/server/guard"
 install -m 600 "$SRC/server/qr.swift" "$CK/server/qr.swift"
 install -m 600 "$SRC/ui/index.html" "$CK/server/ui/index.html"   # the page lives with the server; staff cannot edit it
+[ -f "$SRC/ui/sw.js" ] && install -m 600 "$SRC/ui/sw.js" "$CK/server/ui/sw.js"
+[ -f "$SRC/server/push.py" ] && install -m 600 "$SRC/server/push.py" "$CK/server/push.py"   # optional phone notifications (needs: pip install cryptography)
 [ -f "$CK/server/deny-words.txt" ] || printf '# one word per line that the crew must never touch (company names, client IDs …)\n' > "$CK/server/deny-words.txt"
 
 # 2. team rules live in <home>/work; staff may change ui/settings.json, avatars and previews (not the page code)
