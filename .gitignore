@@ -10,3 +10,4 @@ server/entry-code.txt
 server/owner.txt
 server/public-host
 server/qr.png
+dist/

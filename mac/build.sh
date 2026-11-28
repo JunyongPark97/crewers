@@ -1,0 +1,52 @@
+#!/bin/bash
+# Build dist/crewers.app and dist/crewers.dmg (unsigned unless CREWERS_SIGN_ID is set).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT="$PWD"; OUT="$ROOT/dist"; APP="$OUT/crewers.app"
+VER="$(git describe --tags --always 2>/dev/null || echo dev)"
+rm -rf "$APP" "$OUT/crewers.dmg" "$OUT/dmg"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/crewers"
+
+swiftc -O -parse-as-library -module-name crewers -target arm64-apple-macos14 mac/CrewersApp.swift -o "$OUT/crewers-arm64"
+swiftc -O -parse-as-library -module-name crewers -target x86_64-apple-macos14 mac/CrewersApp.swift -o "$OUT/crewers-x86_64"
+lipo -create "$OUT/crewers-arm64" "$OUT/crewers-x86_64" -output "$APP/Contents/MacOS/crewers"; rm "$OUT"/crewers-arm64 "$OUT"/crewers-x86_64
+
+# the app carries this repo (what install.sh needs), nothing else
+for f in install.sh LICENSE SECURITY.md bin server ui team claude tests; do cp -R "$f" "$APP/Contents/Resources/crewers/"; done
+find "$APP/Contents/Resources/crewers" -name '.DS_Store' -delete
+
+# icon from ui/icon.png
+IS="$OUT/icon.iconset"; mkdir -p "$IS"
+for s in 16 32 128 256 512; do
+  sips -z $s $s ui/icon.png --out "$IS/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) ui/icon.png --out "$IS/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$IS" -o "$APP/Contents/Resources/crewers.icns"; rm -rf "$IS"
+
+cat > "$APP/Contents/Info.plist" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>crewers</string>
+  <key>CFBundleDisplayName</key><string>crewers</string>
+  <key>CFBundleIdentifier</key><string>io.crewers.app</string>
+  <key>CFBundleExecutable</key><string>crewers</string>
+  <key>CFBundleIconFile</key><string>crewers</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${VER#v}</string>
+  <key>CFBundleVersion</key><string>${VER#v}</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PL
+
+if [ -n "${CREWERS_SIGN_ID:-}" ]; then
+  codesign --force --deep --options runtime --timestamp --sign "$CREWERS_SIGN_ID" "$APP"
+else
+  codesign --force --deep --sign - "$APP"   # ad-hoc: runs locally; Gatekeeper still warns on other Macs until notarized
+fi
+
+# dmg: the app + an Applications shortcut to drag onto
+mkdir -p "$OUT/dmg"; cp -R "$APP" "$OUT/dmg/"; ln -s /Applications "$OUT/dmg/Applications"
+hdiutil create -quiet -volname crewers -srcfolder "$OUT/dmg" -ov -format UDZO "$OUT/crewers.dmg"; rm -rf "$OUT/dmg"
+echo "built: $APP"; echo "built: $OUT/crewers.dmg ($(du -h "$OUT/crewers.dmg" | cut -f1))"
