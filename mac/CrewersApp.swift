@@ -6,6 +6,7 @@ import SwiftUI
 import ServiceManagement
 import WebKit
 import CoreImage.CIFilterBuiltins
+import UserNotifications
 
 let KO = (Locale.preferredLanguages.first ?? "en").hasPrefix("ko")
 func L(_ en: String, _ ko: String) -> String { KO ? ko : en }
@@ -16,7 +17,27 @@ let RES = (Bundle.main.resourcePath ?? ".") + "/crewers"
 let PATHS = [home + "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
 let TS_APP = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 
-extension Notification.Name { static let crewersReload = Notification.Name("crewersReload") }
+extension Notification.Name {
+    static let crewersReload = Notification.Name("crewersReload")
+    static let crewersOpenRoom = Notification.Name("crewersOpenRoom")
+}
+
+/// Mac notifications: shown even while the app is in front only if the window is hidden (the page decides);
+/// a click opens the room.
+final class Notifier: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = Notifier()
+    func start() {
+        let c = UNUserNotificationCenter.current(); c.delegate = self
+        c.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification,
+                                withCompletionHandler h: @escaping (UNNotificationPresentationOptions) -> Void) { h([.banner, .sound]) }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler h: @escaping () -> Void) {
+        let room = r.notification.request.content.userInfo["room"] as? String
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .crewersOpenRoom, object: room) }
+        h()
+    }
+}
 
 func which(_ name: String) -> String? {
     PATHS.map { $0 + "/" + name }.first { FileManager.default.isExecutableFile(atPath: $0) }
@@ -174,7 +195,7 @@ final class Model: ObservableObject {
 /// Keeps the window on our own local server. Every other address opens in the default browser;
 /// file links download to ~/Downloads; alert/confirm/prompt and the file picker are native.
 @MainActor
-final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
     let port: String
     let link: () async -> URL?
     weak var view: WKWebView?
@@ -188,6 +209,30 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
         NotificationCenter.default.addObserver(forName: .crewersReload, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.load() }
         }
+        NotificationCenter.default.addObserver(forName: .crewersOpenRoom, object: nil, queue: .main) { [weak self] n in
+            guard let id = n.object as? String else { return }
+            Task { @MainActor in self?.openRoom(id) }
+        }
+    }
+
+    /// The page calls window.webkit.messageHandlers.crewers.postMessage({type:"notify", title, body, room})
+    /// for a new message while the window is hidden. Only our own local page may do it; text is shortened.
+    func userContentController(_ c: WKUserContentController, didReceive msg: WKScriptMessage) {
+        guard local(msg.frameInfo.request.url), msg.frameInfo.isMainFrame,
+              let d = msg.body as? [String: Any], d["type"] as? String == "notify" else { return }
+        let n = UNMutableNotificationContent()
+        n.title = String((d["title"] as? String ?? "crewers").prefix(60))
+        n.body = String((d["body"] as? String ?? "").prefix(120))
+        n.sound = .default
+        if let r = d["room"] as? String, r.count <= 80 { n.userInfo = ["room": r] }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: n, trigger: nil))
+    }
+
+    /// clicked notification → bring the window forward and open that room (id passed as JSON data, never as code)
+    func openRoom(_ id: String) {
+        guard let v = view, let j = try? JSONSerialization.data(withJSONObject: [id]), let a = String(data: j, encoding: .utf8) else { return }
+        v.window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        v.evaluateJavaScript("window.crewersOpenRoom && window.crewersOpenRoom(" + a + "[0])")
     }
 
     func local(_ u: URL?) -> Bool {
@@ -276,6 +321,7 @@ struct ChatView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let c = WKWebViewConfiguration()
         c.websiteDataStore = .default()   // keeps the sign-in cookie between launches
+        c.userContentController.add(context.coordinator, name: "crewers")
         let v = WKWebView(frame: .zero, configuration: c)
         v.navigationDelegate = context.coordinator; v.uiDelegate = context.coordinator
         v.setValue(false, forKey: "drawsBackground")
@@ -428,6 +474,7 @@ struct CrewersApp: App {
     @StateObject var m = Model()
     init() {   // build checks without screen recording: `crewers --snapshot out.png [setup|phone|chat]` writes a PNG and quits
         let a = CommandLine.arguments
+        if !a.contains("--snapshot") { Notifier.shared.start() }
         if let i = a.firstIndex(of: "--snapshot"), i + 1 < a.count {
             let path = a[i + 1], what = i + 2 < a.count ? a[i + 2] : "setup"
             MainActor.assumeIsolated {

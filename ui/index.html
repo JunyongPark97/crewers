@@ -346,6 +346,40 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
  body.L-channel #side{display:block;grid-row:2 / 4;overflow-y:auto;border-right:1px solid var(--line)}
  body.L-channel main{grid-column:2}
  body.L-channel footer{grid-column:2}}
+/* ── wide window (≥900px): list on the left, chat on the right, like desktop messengers (11-28) ── */
+.sh{display:none}
+@media (min-width:900px){
+ body.W .app{max-width:none;display:grid;grid-template-columns:320px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+ body.W header,body.W main,body.W footer{grid-column:2}
+ body.W header{grid-row:1}body.W main{grid-row:2}body.W footer{grid-row:3}
+ body.W #side{display:flex;flex-direction:column;grid-column:1;grid-row:1 / 4;min-height:0;overflow-y:auto;background:var(--side,var(--card));color:var(--side-ink,var(--ink));border-right:1px solid var(--side-line,var(--line))}
+ body.W #back,body.W #add{display:none!important}
+ body.W .sh{display:flex;align-items:center;gap:8px;padding:calc(14px + env(safe-area-inset-top)) 14px 6px 16px}
+ body.W .sh b{flex:1;font-size:18px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ body.W .sh .pill{padding:6px 12px;font-size:14px}
+ body.W #side .tabs{padding:6px 12px 2px}
+ body.W #side .list{padding:6px 8px 12px;gap:2px}
+ body.W #side .st{background:transparent;border:0;box-shadow:none;border-radius:10px;padding:9px 10px;color:inherit}
+ body.W #side .st small{color:var(--side-sub,var(--sub))}
+ body.W #side .st:hover{background:var(--side-hover,#0000000a)}
+ body.W #side .st.on{background:var(--side-on,#0000000f)}
+ body.W #side .av{width:42px;height:42px;font-size:22px}
+ body.W main .home-list,body.W main>.tabs{display:none}
+ body.W .msg{max-width:min(72%,620px)!important}
+ body.W.T-slack .msg,body.W.T-discord .msg{max-width:100%!important}
+ body.W.T-kakao .b,body.W.T-line .b{max-width:520px}
+ body.W.T-kakao #side .av{border-radius:15px}
+ body.W.T-slack{--side:#3f0e40;--side-ink:#fff;--side-sub:#cfc3cf;--side-line:#3f0e40;--side-hover:#350d36;--side-on:#1164a3}
+ body.W.T-slack #side .tabs button{background:transparent;color:#cfc3cf;border-color:#ffffff33}body.W.T-slack #side .tabs button.on{background:#fff;color:#3f0e40;border-color:#fff}
+ body.W.T-slack #side .av{border-radius:8px;background:#ffffff1a}
+ body.W.T-discord{--side:#121214;--side-ink:#f2f3f5;--side-sub:#96979e;--side-line:#29292d;--side-hover:#1f1f23;--side-on:#2c2c32}
+ body.W.T-discord #side .tabs button{background:transparent;color:#96979e;border-color:#2c2c32}body.W.T-discord #side .tabs button.on{background:#2c2c32;color:#fff;border-color:#2c2c32}
+ body.W.T-discord #side .av{background:#2b2b31}
+ body.W.T-telegram{--side:#ffffff;--side-on:#3e88f7;--side-hover:#f1f1f1}body.W.T-telegram #side .st.on{color:#fff}body.W.T-telegram #side .st.on small{color:#e3eeff}
+ body.W.T-whatsapp{--side:#ffffff;--side-on:#f0f2f5;--side-line:#d1d7db}
+ body.W.T-line{--side:#ffffff;--side-on:#eef2f7}
+ body.W.T-kakao{--side:#ffffff;--side-on:#f2f2f2}
+}
 </style>
 </head>
 <body>
@@ -620,6 +654,7 @@ function drawList(L) {
     b.append(tx);
     if (s.busy) b.append(el("span", "dot", "답하는 중"));
     else if (s.lk === "them" && s.lt > (ST.seen[s.id] || 0) && !(ST.cur === s.id && ST.mode === "staff")) b.append(el("span", "badge", "새"));
+    if (ST.cur === s.id && ST.mode === "staff") b.classList.add("on");
     b.onclick = () => openRoom(s.id, "staff");
     L.append(b);
   }
@@ -633,6 +668,7 @@ function drawRooms(L) {
     b.append(tx);
     if (r.busy) b.append(el("span", "dot", "답하는 중"));
     else if (r.lwho && r.lwho !== "me" && r.lt > (ST.seen["room:" + r.id] || 0)) b.append(el("span", "badge", "새"));
+    if (ST.cur === r.id && ST.mode === "room") b.classList.add("on");
     b.onclick = () => openRoom(r.id, "room");
     L.append(b);
   }
@@ -640,12 +676,12 @@ function drawRooms(L) {
 async function loadList() {
   try { const d = await api("/api/staff"); ST.list = d.staff; ST.max = d.max; WORK = d.work || WORK; } catch (e) { return toast(e.message); }
   try { ST.rooms = (await api("/api/rooms")).rooms; } catch (e) { ST.rooms = []; }
-  const sd = $("#side"); sd.textContent = ""; const L2 = el("div", "list"); drawList(L2); sd.append(L2);
+  drawSide(); notifyBase();
   if (ST.cur) { head(); return; }
   const m = $("#main"); m.textContent = "";
   const tabs = el("div", "tabs"); for (const [k, lab] of [["staff", "직원"], ["rooms", "단톡방"]]) { const b = el("button", ST.tab === k ? "on" : "", lab); b.onclick = () => { ST.tab = k; LS.set("tab", k); loadList(); }; tabs.append(b); } m.append(tabs);
   const tip = homeTip(); if (tip) m.prepend(tip);
-  const L = el("div", "list"); (ST.tab === "rooms" ? drawRooms : drawList)(L); m.append(L);
+  const L = el("div", "list home-list"); (ST.tab === "rooms" ? drawRooms : drawList)(L); m.append(L);
   if (ST.tab === "staff" && !ST.list.some(x => x.kind !== "비서" && x.kind !== "보안") && ST.list.length < ST.max) {
     const q = el("div", "note"); q.append(el("div", null, LANG === "en" ? "Invite your first agent:" : "첫 직원을 초대해 보세요:")); q.append(exButtons(openAdd)); m.append(q);
   }
@@ -660,6 +696,20 @@ async function loadList() {
     q.append(b); m.append(q); }
   $("#add").disabled = ST.list.length >= ST.max;
 }
+// side column: always the staff list for the 'channel' layout; in a wide window (≥900px) the full list with tabs
+const WIDE = matchMedia("(min-width:900px)");
+function drawSide() {
+  const sd = $("#side"); sd.textContent = "";
+  document.body.classList.toggle("W", WIDE.matches);
+  if (!WIDE.matches) { const L2 = el("div", "list"); drawList(L2); sd.append(L2); return; }
+  const h = el("div", "sh"); h.append(el("b", null, T(ST.ui.team || "우리 팀")));
+  const ad = el("button", "pill", "초대"); ad.type = "button"; ad.disabled = ST.list.length >= ST.max; ad.onclick = () => openAdd(); h.append(ad); sd.append(h);
+  const tabs = el("div", "tabs"); for (const [k, lab] of [["staff", "직원"], ["rooms", "단톡방"]]) { const b = el("button", ST.tab === k ? "on" : "", lab); b.type = "button"; b.onclick = () => { ST.tab = k; LS.set("tab", k); loadList(); }; tabs.append(b); } sd.append(tabs);
+  const L = el("div", "list"); (ST.tab === "rooms" ? drawRooms : drawList)(L); sd.append(L);
+  if (ST.tab === "rooms") { const q = el("div", "note"); const b = el("button", "pill", "방 만들기"); b.onclick = openRoomSheet; q.append(b); sd.append(q); }
+}
+WIDE.addEventListener("change", () => { drawSide(); head(); });
+
 function head() {
   const s = ST.mode === "room" ? null : ST.list.find(x => x.id === ST.cur), r = ST.mode === "room" ? ST.rooms.find(x => x.id === ST.cur) : null;
   const sk = ST.ui.theme || "crewers", msk = sk !== "crewers", hashT = sk === "slack" || sk === "discord", ttl = $("#ttl");
@@ -670,7 +720,7 @@ function head() {
   if (sk === "kakao" || sk === "line") mo.innerHTML = ICO.menu; else if (sk === "whatsapp" || sk === "slack" || sk === "discord") mo.innerHTML = ICO.dots;
   else if (sk === "telegram") { mo.textContent = ""; mo.append(r ? Object.assign(el("div", "av", "👥")) : face(s || { kind: "" })); }
   else mo.textContent = "…";
-  document.body.classList.toggle("R", ST.mode === "room" && !!ST.cur);
+  document.body.classList.toggle("R", ST.mode === "room" && !!ST.cur); document.body.classList.toggle("W", WIDE.matches);
   const moHidden = !ST.cur || !!(s && (s.kind === "비서" || s.kind === "보안"));
   const hv = $("#hav"), hs = $("#hsub"), avOn = !!ST.cur && (sk === "whatsapp" || (sk === "telegram" && moHidden));
   hv.classList.toggle("on", avOn); hs.hidden = !(ST.cur && (sk === "whatsapp" || sk === "telegram" || (sk === "discord" && r))); hs.classList.remove("on");
@@ -685,11 +735,33 @@ function head() {
   try { skinFooter(); } catch (e) {}
 }
 
+// ── Mac app bridge: notify when the window is not visible; the app calls crewersOpenRoom(key) when the notice is clicked ──
+const MAC = () => window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.crewers;
+const NB = {};   // newest message time already seen per chat (staff id or "room:<id>")
+function notifyBase() {
+  for (const s of ST.list) NB[s.id] = Math.max(NB[s.id] || 0, s.lt || 0);
+  for (const r of ST.rooms) NB["room:" + r.id] = Math.max(NB["room:" + r.id] || 0, r.lt || 0);
+}
+async function notifyCheck() {
+  const mac = MAC(); if (!mac || !document.hidden) return;
+  let staff, rooms; try { staff = (await api("/api/staff")).staff || []; rooms = (await api("/api/rooms")).rooms || []; } catch (e) { return; }
+  const send = (k, title, body, lt) => { if (!(lt > (NB[k] || 0))) return; NB[k] = lt; try { mac.postMessage({ type: "notify", title: String(title || "crewers").slice(0, 60), body: String(body || "").slice(0, 80), room: k }); } catch (e) {} };
+  for (const s of staff) if (s.lk === "them" && (s.id in NB)) send(s.id, s.name, s.last, s.lt); else if (!(s.id in NB)) NB[s.id] = s.lt || 0;
+  for (const r of rooms) { const k = "room:" + r.id; if (!(k in NB)) { NB[k] = r.lt || 0; continue; } if (r.lwho && r.lwho !== "me") send(k, r.lwho, r.last, r.lt); else NB[k] = Math.max(NB[k], r.lt || 0); }
+}
+setInterval(notifyCheck, 5000);
+// key: a staff id, or "room:<group chat id>" (the same value sent as `room` in the notice)
+window.crewersOpenRoom = async function (key) {
+  key = String(key || ""); const room = key.startsWith("room:"), id = room ? key.slice(5) : key;
+  if (!(room ? ST.rooms : ST.list).some(x => x.id === id)) { await loadList(); if (!(room ? ST.rooms : ST.list).some(x => x.id === id)) return false; }
+  await openRoom(id, room ? "room" : "staff"); return true;
+};
+
 // ── chat ──
 async function openRoom(id, mode) {
   if (ST.cur) saveDraft();
   if (ST.cur) history.replaceState({ room: id }, ""); else history.pushState({ room: id }, "");
-  ST.mode = mode || "staff"; ST.cur = id; ST.sig = ""; ST.n = 300; ST.atts = []; drawAtts(); head(); $("#main").textContent = "";
+  ST.mode = mode || "staff"; ST.cur = id; ST.sig = ""; ST.n = 300; ST.atts = []; drawAtts(); head(); drawSide(); $("#main").textContent = "";
   $("#tx").value = LS.get("draft-" + skey(id), ""); grow();
   ST.newFrom = ST.seen[skey(id)] || 0;
   await loadChat(true);
