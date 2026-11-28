@@ -8,6 +8,7 @@ import WebKit
 import CoreImage.CIFilterBuiltins
 import UserNotifications
 import CryptoKit
+import Security
 
 let KO = (Locale.preferredLanguages.first ?? "en").hasPrefix("ko")
 func L(_ en: String, _ ko: String) -> String { KO ? ko : en }
@@ -64,17 +65,29 @@ func run(_ exe: String, _ args: [String] = [], env extra: [String: String] = [:]
         p.standardInput = FileHandle.nullDevice
         let pipe = Pipe()
         p.standardOutput = pipe; p.standardError = pipe
-        pipe.fileHandleForReading.readabilityHandler = { h in
-            let d = h.availableData
-            if let s = String(data: d, encoding: .utf8), !s.isEmpty {
-                s.split(separator: "\n").forEach { line in DispatchQueue.main.async { onLine(String(line)) } }
+        let done = DispatchGroup(); var code: Int32 = -1
+        done.enter(); done.enter()
+        p.terminationHandler = { pr in code = pr.terminationStatus; done.leave() }
+        do { try p.run() } catch { cont.resume(returning: -1); return }
+        // Read on a background thread; every line is queued to the main thread BEFORE the result is,
+        // so callers that collect output (auth status, sign-in link) always see all of it.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let fh = pipe.fileHandleForReading
+            var rest = Data()
+            func emit(_ d: Data, final: Bool) {
+                rest.append(d)
+                while let i = rest.firstIndex(of: 10) {
+                    let line = String(decoding: rest[rest.startIndex..<i], as: UTF8.self); rest = Data(rest[(i + 1)...])
+                    DispatchQueue.main.async { onLine(line) }
+                }
+                if final && !rest.isEmpty { let line = String(decoding: rest, as: UTF8.self); rest = Data(); DispatchQueue.main.async { onLine(line) } }
             }
+            while true { let d = fh.availableData; if d.isEmpty { break }; emit(d, final: false) }
+            emit(Data(), final: true)
+            done.leave()
         }
-        p.terminationHandler = { pr in
-            pipe.fileHandleForReading.readabilityHandler = nil
-            cont.resume(returning: pr.terminationStatus)
-        }
-        do { try p.run() } catch { cont.resume(returning: -1) }
+        done.notify(queue: .main) { cont.resume(returning: code) }   // after the reader queued every line
+
     }
 }
 
@@ -85,6 +98,7 @@ final class Model: ObservableObject {
     @Published var installed = false
     @Published var updateBuild = 0          // newer build offered by the update address (0 = none)
     @Published var updating = ""
+    @Published var updateError = ""         // shown in the update bar when an update did not go through
     @Published var signedIn = false
     @Published var account = ""             // the crew's Claude sign-in (email), shown only in Settings on this Mac
     @Published var plan = ""
@@ -145,12 +159,12 @@ final class Model: ObservableObject {
 
     func applyUpdate() {
         guard updateBuild > 0, updating.isEmpty, let u = URL(string: updateURL + "/crewers.dmg") else { return }
-        updating = L("Downloading…", "받는 중…")
+        updating = L("Downloading…", "받는 중…"); updateError = ""
         Task { @MainActor in
             let fm = FileManager.default
             let dir = fm.temporaryDirectory.appendingPathComponent("crewers-update-" + UUID().uuidString)
             let mnt = dir.appendingPathComponent("mnt"), newApp = dir.appendingPathComponent("crewers.app")
-            @MainActor func fail(_ why: String) { self.say(why); self.updating = ""; NSSound.beep() }
+            @MainActor func fail(_ why: String) { self.say(why); self.updateError = why; self.updating = ""; NSSound.beep() }
             do { try fm.createDirectory(at: mnt, withIntermediateDirectories: true) } catch { return fail("\(error.localizedDescription)") }
             guard let (tmp, r) = try? await URLSession.shared.download(from: u), (r as? HTTPURLResponse)?.statusCode == 200,
                   let data = try? Data(contentsOf: tmp) else { return fail(L("Download failed.", "받지 못했어요.")) }
@@ -196,10 +210,14 @@ final class Model: ObservableObject {
         }
     }
 
+    /// Team ID from the code signature itself (Security framework; no output parsing). "" when unsigned or unreadable.
     private func teamID(_ path: String) async -> String {
-        var out = ""
-        await crewers.run("/usr/bin/codesign", ["-dv", path]) { out += $0 + "\n" }
-        return out.split(separator: "\n").first { $0.hasPrefix("TeamIdentifier=") }.map { String($0.dropFirst(15)) }.flatMap { $0 == "not set" ? nil : $0 } ?? ""
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let c = code else { return "" }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(c, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let d = info as? [String: Any] else { return "" }
+        return d[kSecCodeInfoTeamIdentifier as String] as? String ?? ""
     }
 
     func say(_ s: String) { log.append(s); if log.count > 400 { log.removeFirst(log.count - 400) } }
@@ -538,7 +556,8 @@ struct MainView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if m.updateBuild > 0 {
                 HStack {
-                    Text(m.updating.isEmpty ? L("A new version of Crewers is ready.", "Crewers 새 버전이 있어요.") : m.updating).font(.callout)
+                    Text(!m.updating.isEmpty ? m.updating : !m.updateError.isEmpty ? m.updateError : L("A new version of Crewers is ready.", "Crewers 새 버전이 있어요."))
+                        .font(.callout).foregroundColor(m.updateError.isEmpty || !m.updating.isEmpty ? .primary : .red)
                     Spacer()
                     Button(L("Update", "업데이트")) { m.applyUpdate() }.buttonStyle(.borderedProminent).disabled(!m.updating.isEmpty)
                 }
