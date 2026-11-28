@@ -12,6 +12,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <title>우리 팀</title>
 <style>
+@layer crewers-core, base, staff;   /* staff = the user's custom look (style.css); crewers-core !important wins over it */
+@layer base {
 :root{--bg:#fbf6ef;--card:#fff;--ink:#2b2520;--sub:#8a7f74;--line:#ece3d8;--me:#ffe27a;--them:#fff;--acc:#e8835a;--acc-ink:#fff;--warn:#c0392b;--ok:#2e7d4f;--shadow:0 1px 3px #0000000f}
 @media (prefers-color-scheme:dark){:root{--bg:#1d1a17;--card:#2a2622;--ink:#f3ece4;--sub:#a89c90;--line:#3a342e;--me:#c9a227;--them:#2f2a25;--acc:#e8835a;--acc-ink:#1d1a17;--warn:#ff7b6b;--ok:#6fcf97;--shadow:none}}
 *{box-sizing:border-box}
@@ -382,6 +384,20 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
  body.W.T-line{--side:#ffffff;--side-on:#eef2f7}
  body.W.T-kakao{--side:#ffffff;--side-on:#f2f2f2}
 }
+}
+@layer crewers-core {
+  /* things a custom look must not hide or cover: names, bubbles, the input bar, sheets and the off button */
+  .who, .msg .b, #ft, #ft .row, #tx, #go, #pic, .sheet.on, .sheet.on .pane, #thOff, #hd, #ttl {
+    visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; clip-path: none !important; filter: none !important; transform: none !important; }
+  #ft { position: relative !important; z-index: 2147483000 !important; }
+  .sheet { z-index: 2147483600 !important; }
+  .toast, .viewer { z-index: 2147483640 !important; }
+  .stnew { position: fixed !important; z-index: 2147483620 !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; transform: none !important; filter: none !important; clip-path: none !important;
+    left: 12px !important; right: 12px !important; top: 12px !important; display: flex; gap: 8px; align-items: center; justify-content: flex-end; background: #fff !important; color: #222 !important;
+    border: 1px solid #ddd; border-radius: 12px; padding: 8px 10px; box-shadow: 0 4px 16px #0002; font: 14px -apple-system, sans-serif !important; }
+  .stnew[hidden] { display: none !important; }
+  .stnew span { flex: 1; color: #222 !important; visibility: visible !important; }
+}
 </style>
 </head>
 <body>
@@ -421,12 +437,12 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
 
 <div class="sheet" id="sTheme"><div class="pane" role="dialog" aria-labelledby="hTheme">
   <h2 id="hTheme">테마</h2>
-  <p>내 메신저처럼 꾸며요. 비서에게 "어둡게 해 줘"라고 해도 돼요.</p>
+  <p>내 메신저처럼 꾸며요. 비서에게 "어둡게 해 줘", "인스타 DM처럼 바꿔 줘"라고 해도 돼요.</p>
   <div class="sw" id="swList"></div>
   <div class="cl"><label for="cAcc">버튼 색</label><input type="color" id="cAcc"></div>
   <div class="cl"><label for="cMe">내 말풍선</label><input type="color" id="cMe"></div>
   <div class="cl"><label for="cBg">배경</label><input type="color" id="cBg"></div>
-  <div class="acts"><button class="ghost" id="thReset">색 처음대로</button><button class="pill" data-close>닫기</button></div>
+  <div class="acts"><button class="ghost" id="thOff" hidden>꾸민 모양 끄기</button><button class="ghost" id="thReset">색 처음대로</button><button class="pill" data-close>닫기</button></div>
 </div></div>
 
 <div class="sheet" id="sRoom"><div class="pane" role="dialog" aria-labelledby="hRoom">
@@ -448,6 +464,7 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
   <div class="vb" id="vBody"></div>
 </div>
 
+<div class="stnew" id="stNew" role="status" hidden><span>직원이 새 모양을 만들었어요</span><button class="pill" id="stOk">적용</button><button class="ghost" id="stNo">안 함</button></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -505,6 +522,11 @@ async function loadUI() {
   const bs = document.body.style;   // optional colour overrides on top of the theme
   for (const [k, v] of [["--acc", u.accent], ["--me", u.me], ["--bg", u.bg], ["--head", u.bg]]) { if (v) bs.setProperty(k, v); else bs.removeProperty(k); }
   if (u.font) document.body.style.fontSize = u.font + "px";
+  const plain = /[?&]plain\b/.test(location.search), sv = plain || !u.sok ? "" : (u.sv || "");   // the user's own look, once accepted (?plain = without it)
+  $("#stNew").hidden = plain || !u.sv || !!u.sok; ST.svNew = u.sv || "";   // staff made a new look → ask once
+  if (sv !== ST.sv) { ST.sv = sv; let css = ""; if (sv) { try { const r = await fetch("/api/ui/style", { credentials: "same-origin", headers: { "X-Crewers": "1" } }); if (r.ok) css = await r.text(); } catch (e) {} }
+    let us = document.getElementById("userstyle"); if (!us) { us = document.createElement("style"); us.id = "userstyle"; document.head.append(us); } us.textContent = css; }
+  $("#thOff").hidden = !sv; document.body.classList.toggle("U", !!sv);   // staff CSS starts with body.U so it wins over the theme
   try { skinFooter(); } catch (e) {}
   document.title = T(u.team || "우리 팀"); head();
 }
@@ -606,6 +628,9 @@ function drawTheme() {
   $("#cAcc").value = hx(ST.ui.accent || cs.getPropertyValue("--acc")); $("#cMe").value = hx(ST.ui.me || cs.getPropertyValue("--me")); $("#cBg").value = hx(ST.ui.bg || cs.getPropertyValue("--bg"));
 }
 [["#cAcc", "accent"], ["#cMe", "me"], ["#cBg", "bg"]].forEach(([id, k]) => { $(id).onchange = () => saveTheme({ [k]: $(id).value }); });
+$("#stOk").onclick = async () => { try { await post("/api/ui/style/ok", { h: ST.svNew }); } catch (e) { toast("모양이 바뀌었어요. 다시 눌러 주세요"); } await loadUI(); };
+$("#stNo").onclick = async () => { try { await post("/api/ui/style/off", {}); } catch (e) {} await loadUI(); };
+$("#thOff").onclick = async () => { try { await post("/api/ui/style/off", {}); } catch (e) { toast("못 바꿨어요"); return; } await loadUI(); };
 $("#thReset").onclick = () => saveTheme({ theme: ST.ui.theme || "crewers", reset: true });
 function openTheme() { drawTheme(); sheet("#sTheme", true); }
 
@@ -999,7 +1024,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#viewer
 document.addEventListener("visibilitychange", () => { if (!document.hidden) (ST.cur ? loadChat(false) : loadList()); else saveDraft(); });
 translateDom(document.body); new MutationObserver(ms => { if (LANG === "en") ms.forEach(x => x.addedNodes.forEach(n => n.nodeType === 1 && translateDom(n))); }).observe(document.body, { childList: true, subtree: true });
 loadSeen(); checkPush().finally(() => { if (!ST.cur) loadList(); });
-fetch("/api/qr", { credentials: "same-origin", headers: { "X-Crewers": "1" } }).then(r => { ST.qr = r.ok; }).catch(() => {}).finally(() => loadUI().then(loadList)); setInterval(() => { if (!document.hidden) loadUI(); }, 30000); setInterval(() => { if (!document.hidden) loadList(); }, 5000);
+fetch("/api/qr", { credentials: "same-origin", headers: { "X-Crewers": "1" } }).then(r => { ST.qr = r.ok; }).catch(() => {}).finally(() => loadUI().then(loadList)); setInterval(() => { if (!document.hidden) loadUI(); }, 8000); setInterval(() => { if (!document.hidden) loadList(); }, 5000);
 </script>
 </body>
 </html>

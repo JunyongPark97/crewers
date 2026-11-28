@@ -641,6 +641,7 @@ struct SettingsView: View {
     @Environment(\.openWindow) var openWindow
     @AppStorage("hideNotifyText") var hideNotifyText = false
     @State private var ask: Bool? = nil     // true = switch, false = sign out (asks first: the crew stops mid-work)
+    @State private var customLook = false   // ui/style.css exists (staff-made look)
     var body: some View {
         TabView {
             Form {
@@ -653,6 +654,16 @@ struct SettingsView: View {
                     }
                     Text(L("KakaoTalk, WhatsApp, Discord, Slack, LINE or Telegram style, colours and background.",
                            "카카오톡·왓츠앱·디스코드·슬랙·라인·텔레그램 스타일, 색, 배경을 골라요.")).font(.caption).foregroundColor(.secondary)
+                    Text(L("Or ask your staff in a chat: \"make it look like Instagram DMs\", \"give Tori red hair\".",
+                           "또는 대화에서 직원에게 말해요: \"인스타 DM처럼 바꿔 줘\", \"토리 머리 빨갛게\".")).font(.caption).foregroundColor(.secondary)
+                    if customLook {
+                        Button(L("Turn off the custom look", "꾸민 모양 끄기")) {
+                            let f = CK + "/work/ui/style.css"
+                            let df = DateFormatter(); df.dateFormat = "MMdd-HHmmss"
+                            try? FileManager.default.moveItem(atPath: f, toPath: CK + "/work/ui/style-off-" + df.string(from: Date()) + ".css")
+                            customLook = FileManager.default.fileExists(atPath: f)
+                        }
+                    }
                 }
                 Section(L("App", "앱")) {
                     Toggle(L("Open at login", "로그인할 때 열기"), isOn: Binding(get: { m.openAtLogin }, set: { m.setOpenAtLogin($0) }))
@@ -668,6 +679,7 @@ struct SettingsView: View {
                 }
             }
             .formStyle(.grouped)
+            .onAppear { customLook = FileManager.default.fileExists(atPath: CK + "/work/ui/style.css") }
             .tabItem { Label(L("General", "일반"), systemImage: "gearshape") }
 
             Form {

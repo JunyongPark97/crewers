@@ -3,6 +3,7 @@
 #   crewers open        open your team in the browser (one-time local sign-in link)
 #   crewers phone       show the phone QR, address and entry code again
 #   crewers status      is it running?
+#   crewers plain       turn off the custom look your staff made (file kept)
 #   crewers stop        stop it (it starts again at next login)
 #   crewers start       start it again
 #   crewers uninstall   stop it and remove everything it installed (asks first)
@@ -33,6 +34,9 @@ case "${1:-help}" in
     [ -f "$CK/server/qr.png" ] && open -a Preview "$CK/server/qr.png" ;;
   status)
     if up; then echo "running · 켜져 있어요 (http://127.0.0.1:$PORT)"; else echo "stopped · 꺼져 있어요 (crewers start)"; fi ;;
+  plain)   # turn off the look staff made (ui/style.css); the file is kept
+    f="$CK/work/ui/style.css"
+    if [ -f "$f" ]; then mv "$f" "$CK/work/ui/style-off-$(date +%m%d-%H%M%S).css"; echo "custom look off · 꾸민 모양을 껐어요 (file kept · 파일은 남겨 뒀어요)"; else echo "no custom look · 꾸민 모양이 없어요"; fi ;;
   stop)
     launchctl bootout "$DOM/$LABEL" 2>/dev/null; echo "stopped · 껐어요 (starts again at next login · 다음 로그인 때 다시 켜져요)" ;;
   start)
@@ -62,5 +66,5 @@ shutil.rmtree(ck)
 PY
     echo "removed · 다 지웠어요" ;;
   *)
-    sed -n '2,9p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+    sed -n '2,10p' "$SELF" | sed 's/^# \{0,1\}//' ;;
 esac

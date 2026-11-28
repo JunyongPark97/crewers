@@ -16,7 +16,7 @@ tone: …   (optional)
 face:
 kind: general
 At most 6 staff. Group chats are made from the 단톡방 tab; in a group, call a staff with @name.
-Screen style, colors and faces are optional — change `ui/settings.json` or `ui/avatars/` only if the user asks.
+Screen style, colors and faces are optional — change them only if the user asks: theme and colours in `ui/settings.json`, any other look (for example "like Instagram DMs") as CSS in `ui/style.css`, character faces as SVG/PNG in `ui/avatars/` plus the `face:` line. Read `ui/STYLE-GUIDE.md` first.
 To let a staff go, move its file to `보관함/`.
 
 ## Security

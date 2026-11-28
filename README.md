@@ -27,7 +27,7 @@ To use it from your phone as well, install Tailscale (free for personal use) on 
 
 ## Make it look like your messenger
 
-Pick a theme from **🎨 Theme**: KakaoTalk, WhatsApp, Discord, Slack, LINE or Telegram style, or the default. Then change the button colour, your bubble colour and the background, or just ask your secretary ("make it dark").
+Pick a theme from **🎨 Theme**: KakaoTalk, WhatsApp, Discord, Slack, LINE or Telegram style, or the default. Then change the button colour, your bubble colour and the background, or just ask your secretary ("make it dark", "make it look like Instagram DMs", "give Tori red hair"). A look your staff makes shows after you press **Apply**, and **Turn off the custom look** (or `crewers plain`) undoes it.
 
 <p align="center"><img src="docs/themes.png" alt="KakaoTalk-style and WhatsApp-style themes" width="600"></p>
 
