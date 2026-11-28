@@ -51,7 +51,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
 .tm{font-size:11px;color:var(--sub);margin:2px 6px 6px}
 .fail{font-size:12px;color:var(--warn);margin:2px 6px 6px;display:flex;gap:8px;align-items:center}
 .fail button{border:1px solid var(--warn);background:none;color:var(--warn);border-radius:999px;padding:2px 10px;font-size:12px}
-.sending{opacity:.6}
+.sending .tm{visibility:hidden;animation:sendshow 0s 2.5s forwards}@keyframes sendshow{to{visibility:visible}}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
 .thumbs img{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in;background:var(--card)}
 .pic{display:block;max-width:100%;max-height:320px;border-radius:12px;margin:6px 0;border:1px solid var(--line);background:#fff;cursor:zoom-in}
@@ -827,7 +827,8 @@ async function loadChat(first, keepTop) {
     log.append(w);
   }
   for (const p of ST.pending) {
-    const w = el("div", "msg me" + (p.fail ? "" : " sending")); const b = el("div", "b"); richText(b, (p.text ? p.text + (p.atts.length ? "\n" : "") : "") + (p.atts.length ? "📎 " + p.atts.map(a => a.name).join(", ") : "")); w.append(b);
+    const pm = [...log.children].filter(x => x.classList.contains("msg")).pop(), lastMe = pm && pm.classList.contains("me");   // same look as a sent bubble, so nothing jumps when the server confirms
+    const w = el("div", "msg me" + (p.fail ? "" : " sending") + (lastMe ? "" : " first")); const b = el("div", "b tl" + (lastMe ? "" : " tail")); richText(b, (p.text ? p.text + (p.atts.length ? "\n" : "") : "") + (p.atts.length ? "📎 " + p.atts.map(a => a.name).join(", ") : "")); w.append(b);
     if (p.fail) { const f = el("div", "fail", "못 보냈어요"); const r = el("button", null, "다시 보내기"); r.onclick = () => resend(p); const x = el("button", null, "지우기"); x.onclick = () => { ST.pending = ST.pending.filter(q => q !== p); ST.sig = ""; loadChat(false); }; f.append(r, x); w.append(f); }
     else w.append(el("div", "tm", "보내는 중…"));
     log.append(w);
@@ -859,7 +860,8 @@ async function sendMsg() {
 function showPendingNow(p) {   // 서버 답을 기다리지 않고 지금 화면 끝에 '보내는 중' 말풍선
   const m = $("#main"), log = m && m.querySelector(".log"); if (!log) return;
   const em = log.querySelector(".empty"); if (em) em.remove();
-  const w = el("div", "msg me sending first"); const b = el("div", "b tail tl"); richText(b, (p.text ? p.text + (p.atts.length ? "\n" : "") : "") + (p.atts.length ? "📎 " + p.atts.map(a => a.name).join(", ") : "")); w.append(b); w.append(el("div", "tm", "보내는 중…"));
+  const prev = [...log.children].filter(x => x.classList.contains("msg")).pop(), lastMe = prev && prev.classList.contains("me");
+  const w = el("div", "msg me sending" + (lastMe ? "" : " first")); const b = el("div", "b tl" + (lastMe ? "" : " tail")); richText(b, (p.text ? p.text + (p.atts.length ? "\n" : "") : "") + (p.atts.length ? "📎 " + p.atts.map(a => a.name).join(", ") : "")); w.append(b); w.append(el("div", "tm", "보내는 중…"));
   const tb = log.querySelector(".typing"); log.insertBefore(w, tb && tb.parentNode === log ? tb : null); translateDom(w); m.scrollTop = m.scrollHeight;
 }
 async function deliver(p) {
@@ -949,7 +951,7 @@ $("#rm").onclick = async () => {
 // ── 단톡방 만들기 ──
 function openRoomSheet() {
   $("#rName").value = ""; const box = $("#rMem"); box.textContent = "";
-  for (const s of ST.list) { const l = el("label"); const c = el("input"); c.type = "checkbox"; c.value = s.id; c.checked = true; const f = face(s); f.classList.add("mf"); l.append(c, f, el("span", "mn", s.name + (s.role ? " · " + s.role : ""))); box.append(l); }
+  for (const s of ST.list) { const l = el("label"); const c = el("input"); c.type = "checkbox"; c.value = s.id; c.checked = true; const f = face(s); f.classList.add("mf"); l.append(c, f, el("span", "mn", s.name)); box.append(l); }
   sheet("#sRoom", true);
 }
 $("#rMk").onclick = async () => {
