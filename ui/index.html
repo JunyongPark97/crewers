@@ -653,7 +653,7 @@ function drawList(L) {
     const tx = el("div", "tx"); tx.append(el("b", null, s.name)); tx.append(el("small", null, s.last || (!s.named ? "이름을 지어 주세요" : s.role) || "아직 대화가 없어요"));
     b.append(tx);
     if (s.busy) b.append(el("span", "dot", "답하는 중"));
-    else if (s.lk === "them" && s.lt > (ST.seen[s.id] || 0) && !(ST.cur === s.id && ST.mode === "staff")) b.append(el("span", "badge", "새"));
+    else if (s.lk === "them" && s.lt > (ST.seen[s.id] || 0) && !(ST.cur === s.id && ST.mode === "staff")) b.append(el("span", "badge", s.un > 0 ? String(s.un) : "새"));
     if (ST.cur === s.id && ST.mode === "staff") b.classList.add("on");
     b.onclick = () => openRoom(s.id, "staff");
     L.append(b);
@@ -667,13 +667,14 @@ function drawRooms(L) {
     const tx = el("div", "tx"); tx.append(el("b", null, r.name)); tx.append(el("small", null, r.last ? (r.lwho ? r.lwho + ": " : "") + r.last : r.members.map(m => m.name).join(", ")));
     b.append(tx);
     if (r.busy) b.append(el("span", "dot", "답하는 중"));
-    else if (r.lwho && r.lwho !== "me" && r.lt > (ST.seen["room:" + r.id] || 0)) b.append(el("span", "badge", "새"));
+    else if (r.lwho && r.lwho !== "me" && r.lt > (ST.seen["room:" + r.id] || 0) && !(ST.cur === r.id && ST.mode === "room")) b.append(el("span", "badge", r.un > 0 ? String(r.un) : "새"));
     if (ST.cur === r.id && ST.mode === "room") b.classList.add("on");
     b.onclick = () => openRoom(r.id, "room");
     L.append(b);
   }
 }
 async function loadList() {
+  await loadSeen();   // 다른 기기에서 읽은 것도 반영(5초마다)
   try { const d = await api("/api/staff"); ST.list = d.staff; ST.max = d.max; WORK = d.work || WORK; } catch (e) { return toast(e.message); }
   try { ST.rooms = (await api("/api/rooms")).rooms; } catch (e) { ST.rooms = []; }
   drawSide(); notifyBase();
@@ -836,6 +837,7 @@ async function loadChat(first, keepTop) {
   ST.lastCount = d.items.length;
   m.textContent = ""; m.append(log); m.append(tb); translateDom(m);
   if (keepTop) m.scrollTop = oldTop + (m.scrollHeight - oldH);
+  else if (first && log.querySelector(".newline") && m.scrollHeight > m.clientHeight + 80) { m.scrollTop = Math.max(0, log.querySelector(".newline").getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop - 40); tb.textContent = "↓ 새 메시지"; tb.classList.add("on"); }   // 처음 열면 마지막으로 읽은 자리(어느 기기에서 읽었든)
   else if (atEnd) { m.scrollTop = m.scrollHeight; markSeen(); }
   else { m.scrollTop = oldTop; if (grewNew) { tb.textContent = "↓ 새 메시지"; tb.classList.add("on"); } }
 }

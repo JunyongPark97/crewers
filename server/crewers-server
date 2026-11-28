@@ -911,15 +911,18 @@ class H(BaseHTTPRequestHandler):
             return
         if u.path == "/api/staff":
             out = []
+            sn = seen_load()   # 안 읽은 개수: 어느 기기에서 읽었든 서버의 읽은 시각 기준
             for st in staff_load():
                 d, _pf = persona_of(st["id"])
                 if d is None:
                     continue
-                its = chat_items(st, 3)
+                its = chat_items(st, 100)
                 last = next((x for x in reversed(its) if x["k"] in ("me", "them")), None)
+                t0 = float(sn.get(st["id"], 0) or 0)
+                un = sum(1 for x in its if x["k"] == "them" and float(x.get("t") or 0) > t0) if t0 else 0
                 out.append({"id": st["id"], "name": d["name"] or {"비서": "비서", "보안": "보안"}.get(d["kind"], "새 직원"), "named": bool(d["name"]),
                             "role": d["role"], "tone": d["tone"], "kind": d["kind"], "face": d["face"] if safe_asset(d["face"]) else "",
-                            "busy": st["id"] in BUSY, "last": (last or {}).get("text", "")[:80] or ("📎 첨부" if last and last.get("att") else ""), "lt": (last or {}).get("t", 0), "lk": (last or {}).get("k", "")})
+                            "busy": st["id"] in BUSY, "last": (last or {}).get("text", "")[:80] or ("📎 첨부" if last and last.get("att") else ""), "lt": (last or {}).get("t", 0), "lk": (last or {}).get("k", ""), "un": min(un, 99)})
             return self._send(200, {"staff": out, "max": MAX_STAFF, "work": WORK})
         if u.path == "/api/qr" and not self._remote():   # QR of the phone address (local screen only; address only, no secrets)
             try:
@@ -940,12 +943,14 @@ class H(BaseHTTPRequestHandler):
             ct = "image/svg+xml" if rp.lower().endswith(".svg") else (mimetypes.guess_type(rp)[0] or "application/octet-stream")
             return self._send(200, open(rp, "rb").read(), ct, {"Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'", "Cache-Control": "no-cache"})
         if u.path == "/api/rooms":
-            names = _names(); out = []
+            names = _names(); out = []; sn = seen_load()
             for r in rooms_load()["rooms"]:
                 L = room_log(r["id"]); last = L[-1] if L else {}
+                t0 = float(sn.get("room:" + r["id"], 0) or 0)
+                un = sum(1 for x in L[-100:] if x.get("who") != "me" and float(x.get("t") or 0) > t0) if t0 else 0
                 out.append({"id": r["id"], "name": r.get("name", ""), "members": [{"id": m, "name": names.get(m, m)} for m in r.get("members", []) if m in names],
                             "busy": ("room:" + r["id"]) in BUSY, "last": str(last.get("text", ""))[:80], "lt": last.get("t", 0),
-                            "lwho": "me" if last.get("who") == "me" else names.get(last.get("who"), "")})
+                            "lwho": "me" if last.get("who") == "me" else names.get(last.get("who"), ""), "un": min(un, 99)})
             return self._send(200, {"rooms": out})
         if u.path == "/api/room":
             r = room_by((q.get("id") or [""])[0])
