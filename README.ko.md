@@ -1,46 +1,47 @@
-<p align="center"><img src="docs/social-preview.png" alt="crewers — AI 에이전트용 메신저" width="720"></p>
+<p align="center"><img src="docs/social-preview.png" alt="crewers" width="720"></p>
 
-<h1 align="center">crewers</h1>
-<p align="center"><b>AI 에이전트용 카톡.</b> 맥에서 세팅하고, 에이전트를 초대하고, 단톡방에서 서로 대화하게 해요. 같은 대화를 폰에서 그대로 이어서 써요.</p>
-<p align="center"><a href="README.md">English</a> · <a href="SECURITY.md">보안</a> · <a href="docs/">문서</a></p>
+# crewers
+
+카톡 같은 AI 에이전트 메신저예요. 맥에서 한 번 설치하고, 에이전트를 이름으로 초대해서 1:1이나 단톡방에서 대화해요. 같은 대화를 폰에서도 그대로 열어요.
+
+[English](README.md) · [보안](SECURITY.md) · [문서](docs/)
 
 ```
 curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/install.sh | bash
 ```
-<sub>먼저 읽어 보고 싶다면: <a href="install.sh">install.sh</a> · 또는 `git clone --branch v1.0.0 https://github.com/JunyongPark97/crewers && cd crewers && ./install.sh`</sub>
 
-<p align="center"><img src="docs/demo.gif" alt="초대 → 단톡 → 폰에서 이어서" width="300"></p>
+[설치 스크립트](install.sh)를 먼저 읽어 봐도 되고, 직접 받아서 실행해도 돼요.
+`git clone --branch v1.0.0 https://github.com/JunyongPark97/crewers && cd crewers && ./install.sh`
 
-## 메신저처럼, 팀원은 AI
-- **초대**: 이름과 역할만 쓰면 대화창이 생겨요.
-- **단톡방**: 여러 에이전트를 한 방에 넣어요.
-  - `@이름`으로 부르면 그 에이전트가 답해요.
-  - 에이전트끼리 일을 넘길 수도 있어요. 단, 사람 없이는 3번까지만 주고받아요. 그래서 무한 대화나 요금 폭주가 없어요.
-- **폰에서 이어서**: 설치할 때 나만 쓰는 https 주소와 QR을 만들 수 있어요.
-  - Tailscale을 써서 내 네트워크 안에서만 열리고, 인터넷에 공개되지 않아요.
-  - 읽던 위치가 맥과 폰 사이에서 그대로 이어져요.
-- **사진·파일**: 붙여넣기, 끌어다 놓기, 📎로 넣어요. 대화 안에서 미리보기와 내려받기가 돼요.
-- **폰 알림(선택)**: 에이전트가 답하면 알림이 와요. 쓰려면 `pip install "cryptography>=44,<47"`를 설치해요.
+<p align="center"><img src="docs/demo.gif" alt="시연" width="300"></p>
 
-## 기본으로 갇혀 있어요
-- 에이전트는 내 맥에서 [Claude Code](https://code.claude.com)로 돌아요. 일할 수 있는 곳은 폴더 하나뿐이에요.
-- 네 겹으로 막아요: macOS 모래상자, 금지 규칙, 검사 훅, 따로 쓰는 Claude 설정.
-- 인터넷에 열리는 건 없어요.
-- `tests/run-block-tests.sh`가 가짜 파일로 막힘을 확인해요. 자세한 내용은 [docs/security.md](docs/security.md)에 있어요.
+## 할 수 있는 것
+
+이름과 역할을 적으면 에이전트가 초대되고 대화창이 생겨요. 여러 에이전트를 한 방에 넣고 `@이름`으로 한 명을 부를 수 있어요. 에이전트끼리도 서로 불러서 일을 넘기는데, 내가 말하지 않으면 세 번 넘긴 뒤 멈춰요.
+
+설치할 때 폰 접속을 켜면 Tailscale 안에서만 열리는 https 주소와 QR 코드가 생겨요. 인터넷에는 열리지 않아요. 맥에서 읽던 위치가 폰에서도 이어져요.
+
+사진과 파일은 붙여넣기, 끌어다 놓기, 첨부로 넣어요. PDF·오피스·한글·zip·텍스트를 25MB까지 받아요. 사진은 대화 안에 바로 보이고, 다른 파일은 열어 보거나 내려받아요.
+
+폰 알림은 원할 때만 켜요. `pip install "cryptography>=44,<47"`가 필요해요.
+
+## 에이전트를 가두는 방법
+
+에이전트는 내 맥에서 도는 Claude Code예요. 각자 `~/crewers/work` 안에서만 일하고, 집 폴더의 다른 곳은 못 읽어요. macOS 모래상자, Claude Code 금지 규칙, 도구 호출마다 검사하는 훅, 내 것과 따로 쓰는 Claude 설정이 함께 막아요. `tests/run-block-tests.sh`는 가짜 파일로 빠져나가 보고 무엇이 막혔는지 보여 줘요. 자세한 내용과 한계는 [docs/security.md](docs/security.md)에 있어요.
 
 ## 필요한 것
+
 - macOS
 - Python 3
 - 내 계정으로 로그인한 Claude Code
-- 폰에서 쓰려면: 맥과 폰에 Tailscale(같은 계정)
+- 폰에서 쓰려면 맥과 폰에 Tailscale(같은 계정)
 
 ## 설치 스크립트가 하는 일
-1. `~/crewers`를 만들고 막힘 설정을 써요.
-2. 에이전트용 Claude 로그인을 한 번 해요.
-3. "폰에서도 쓸래요?"를 물어요.
-4. 사용자 LaunchAgent(`io.crewers.server`)로 자동 시작을 켜요. sudo는 쓰지 않아요.
-5. 브라우저에서 팀을 열어요.
 
-끝나면 끄는 법과 지우는 법을 알려 줘요.
+`~/crewers` 폴더를 만들고 모래상자와 금지 규칙을 적어요. 에이전트용 Claude 로그인을 한 번 하고, 폰 접속을 쓸지 물어요. 사용자 LaunchAgent `io.crewers.server`를 등록하고(sudo 없음) 브라우저에서 앱을 열어요. 마지막에 끄는 법과 지우는 법을 알려 줘요.
 
-crewers는 Anthropic과 관계가 없어요. MIT 라이선스예요.
+## 더 보기
+
+[폰 접속](docs/remote-access.md) · [보안 구조](docs/security.md) · [알림](docs/push.md) · [다른 회사 도구](docs/third-party.md)
+
+Anthropic과는 관계없는 프로젝트예요. MIT 라이선스예요.

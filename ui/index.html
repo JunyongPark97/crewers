@@ -160,6 +160,27 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
 
 <script>
 const $ = s => document.querySelector(s);
+// ── English UI when the browser isn't Korean (or ?lang=en) ──
+const LANG = (new URLSearchParams(location.search).get("lang") || (navigator.language || "en")).toLowerCase().startsWith("ko") ? "ko" : "en";
+const EN = {"우리 팀":"My team","초대":"Invite","직원":"Agents","단톡방":"Group chats","방 만들기":"New group chat","메시지":"Message","보내기":"Send",
+ "직원 초대":"Invite an agent","이름":"Name","하는 일":"Role","말투 (안 써도 돼요)":"Tone (optional)","만들기":"Create","닫기":"Close",
+ "단톡방 만들기":"New group chat","방 이름":"Room name","함께할 직원":"Members","직원 내보내기":"Remove agent","내보내기":"Remove",
+ "답을 쓰는 중 ":"Typing ","답을 쓰는 중":"Typing","답하는 중":"typing","새":"new","여기부터 새 메시지":"New messages","이전 대화 더 보기":"Load earlier","보내는 중…":"Sending…",
+ "못 보냈어요":"Not sent","다시 보내기":"Retry","지우기":"Delete","새 직원이 생겼어요":"Agent invited","단톡방을 만들었어요":"Group chat created",
+ "인사부터 해 보세요. \"안녕\" 한마디면 돼요.":"Say hi to start.","직원이 아직 없어요.":"No agents yet.","아직 대화가 없어요":"No messages yet",
+ "이름을 지어 주세요":"Give me a name","저장":"Save","파일 보기":"File","↓ 새 메시지":"↓ New messages","복사되었어요":"Copied",
+ "단톡방이 아직 없어요. '방 만들기'로 여러 직원을 한 방에 넣어 보세요.":"No group chats yet. Create one and add a few agents.",
+ "처음이면 비서와 먼저 이야기해 보세요. 결제·게시·제출은 직원이 하지 않고 직접 눌러요.":"Start by talking to your secretary.",
+ "여기에 놓으면 넣어요":"Drop to attach","비서":"Secretary","보안":"Security","팀 비서":"Team secretary"};
+const T = t => (LANG === "en" && typeof t === "string" && EN[t] !== undefined) ? EN[t] : t;
+function translateDom(root) {
+  if (LANG !== "en") return;
+  document.documentElement.lang = "en";
+  const w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { const k = n.nodeValue.trim(); if (k && EN[k] !== undefined) n.nodeValue = n.nodeValue.replace(k, EN[k]); }
+  (root || document).querySelectorAll("[placeholder],[aria-label]").forEach(e => { ["placeholder", "aria-label"].forEach(a => { const v = e.getAttribute(a); if (v && EN[v] !== undefined) e.setAttribute(a, EN[v]); }); });
+}
+
 const LS = { get(k, d) { try { const v = localStorage.getItem("crewers-" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem("crewers-" + k, JSON.stringify(v)); } catch (e) {} } };
 const ST = { tab: LS.get("tab", "staff"), rooms: [], mode: "staff", ui: {}, list: [], max: 6, cur: null, n: 300, busy: false, atts: [], timer: null, sig: "", pending: [], seen: LS.get("seen", {}), lastCount: 0 };
@@ -174,9 +195,9 @@ const api = async (p, o = {}) => {
   return d;
 };
 const post = (p, b) => api(p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
-function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = "none", 3000); }
-function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-function hm(t) { if (!t) return ""; const d = new Date(t * 1000), now = new Date(); const s = d.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }); return d.toDateString() === now.toDateString() ? s : (d.getMonth() + 1) + "/" + d.getDate() + " " + s; }
+function toast(t) { const e = $("#toast"); e.textContent = T(t); e.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = "none", 3000); }
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = T(txt); return e; }
+function hm(t) { if (!t) return ""; const d = new Date(t * 1000), now = new Date(); const s = d.toLocaleTimeString(LANG === "en" ? "en-US" : "ko-KR", { hour: "numeric", minute: "2-digit" }); return d.toDateString() === now.toDateString() ? s : (d.getMonth() + 1) + "/" + d.getDate() + " " + s; }
 const fileUrl = (p, dl) => "/api/file?p=" + encodeURIComponent(p) + (dl ? "&dl=1" : "");
 const base = p => String(p).split("/").pop();
 
@@ -187,7 +208,7 @@ async function loadUI() {
   const u = ST.ui; document.body.className = "L-" + (u.layout || "chat");
   if (u.accent) document.documentElement.style.setProperty("--acc", u.accent);
   if (u.font) document.body.style.fontSize = u.font + "px";
-  document.title = u.team || "우리 팀"; head();
+  document.title = u.team || T("우리 팀"); head();
 }
 function face(s) {
   const d = el("div", "av");
@@ -274,7 +295,7 @@ async function loadList() {
 }
 function head() {
   const s = ST.mode === "room" ? null : ST.list.find(x => x.id === ST.cur), r = ST.mode === "room" ? ST.rooms.find(x => x.id === ST.cur) : null;
-  $("#ttl").textContent = ST.cur ? (r ? "👥 " + r.name : s ? s.name : "") : (ST.ui.team || "우리 팀");
+  $("#ttl").textContent = ST.cur ? (r ? "👥 " + r.name : s ? s.name : "") : (ST.ui.team || T("우리 팀"));
   $("#back").hidden = !ST.cur; $("#more").hidden = !ST.cur || (s && (s.kind === "비서" || s.kind === "보안")); $("#add").hidden = !!ST.cur; $("#ft").hidden = !ST.cur;
 }
 
@@ -334,7 +355,7 @@ async function loadChat(first, keepTop) {
   const tb = el("button", null, ""); tb.id = "tobot"; tb.type = "button"; tb.onclick = () => { m.scrollTop = m.scrollHeight; tb.classList.remove("on"); };
   const grewNew = !first && d.items.length > ST.lastCount && last && last.k === "them";
   ST.lastCount = d.items.length;
-  m.textContent = ""; m.append(log); m.append(tb);
+  m.textContent = ""; m.append(log); m.append(tb); translateDom(m);
   if (keepTop) m.scrollTop = oldTop + (m.scrollHeight - oldH);
   else if (atEnd) { m.scrollTop = m.scrollHeight; markSeen(); }
   else { m.scrollTop = oldTop; if (grewNew) { tb.textContent = "↓ 새 메시지"; tb.classList.add("on"); } }
@@ -464,6 +485,7 @@ $("#tx").addEventListener("input", () => { grow(); saveDraft(); });
 $("#tx").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); sendMsg(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#viewer").classList.contains("on")) history.back(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) (ST.cur ? loadChat(false) : loadList()); else saveDraft(); });
+translateDom(document.body); new MutationObserver(ms => { if (LANG === "en") ms.forEach(x => x.addedNodes.forEach(n => n.nodeType === 1 && translateDom(n))); }).observe(document.body, { childList: true, subtree: true });
 loadSeen(); checkPush().finally(() => { if (!ST.cur) loadList(); });
 fetch("/api/qr", { credentials: "same-origin", headers: { "X-Crewers": "1" } }).then(r => { ST.qr = r.ok; }).catch(() => {}).finally(() => loadUI().then(loadList)); setInterval(() => { if (!document.hidden) loadUI(); }, 30000); setInterval(() => { if (!document.hidden) loadList(); }, 5000);
 </script>
