@@ -851,6 +851,13 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, open(PAGE, "rb").read(), "text/html; charset=utf-8")
             except OSError:
                 return self._err(500, "no page")
+        if u.path == "/icon.png":   # home-screen icon (no secrets; Host/Origin checks still apply)
+            if not self._guard(need_auth=False):
+                return
+            try:
+                return self._send(200, open(CT + "/ui/icon.png", "rb").read(), "image/png")
+            except OSError:
+                return self._err(404, "no icon")
         if u.path == "/sw.js":   # push service worker (only if installed)
             if not self._guard():
                 return

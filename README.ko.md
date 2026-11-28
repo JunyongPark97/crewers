@@ -13,7 +13,19 @@ curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/instal
 [설치 스크립트](install.sh)를 먼저 읽어 봐도 되고, 직접 받아서 실행해도 돼요.
 `git clone --branch v1.0.0 https://github.com/JunyongPark97/crewers && cd crewers && ./install.sh`
 
+폰에서도 쓰려면 맥과 폰에 Tailscale(개인은 무료)을 깔고 같은 계정으로 로그인해요: [맥](https://tailscale.com/download/mac) · [아이폰](https://tailscale.com/download/ios) · [안드로이드](https://tailscale.com/download/android). 맥에서만 쓸 거면 Tailscale은 없어도 돼요.
+
 <p align="center"><img src="docs/demo.gif" alt="시연" width="300"></p>
+
+## 처음 5분
+
+1. 위 명령을 터미널에 붙여 넣어요. Claude Code가 없으면 대신 설치할지 물어요.
+2. 브라우저에서 로그인을 한 번 해요. AI 직원이 쓸 로그인이라 평소 쓰는 Claude 설정과 따로예요.
+3. 브라우저에 우리 팀 화면이 열려요.
+4. **글 쓰는 직원**, **조사 직원**, **일정·할 일 직원** 중 하나를 눌러 첫 직원을 초대하고 인사해요.
+5. 폰에서도 쓰려면 폰에 Tailscale을 깔고, `crewers phone`으로 QR을 띄워 찍고, 입장 번호 8자리를 한 번 넣고, 홈 화면에 추가해요.
+
+다음부터는 `crewers open`으로 열고, `crewers stop`·`crewers start`로 끄고 켜고, `crewers uninstall`로 전부 지워요.
 
 ## 할 수 있는 것
 

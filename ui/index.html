@@ -4,11 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fbf6ef">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="crewers">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
 <title>우리 팀</title>
 <style>
 :root{--bg:#fbf6ef;--card:#fff;--ink:#2b2520;--sub:#8a7f74;--line:#ece3d8;--me:#ffe27a;--them:#fff;--acc:#e8835a;--acc-ink:#fff;--warn:#c0392b;--ok:#2e7d4f;--shadow:0 1px 3px #0000000f}
 @media (prefers-color-scheme:dark){:root{--bg:#1d1a17;--card:#2a2622;--ink:#f3ece4;--sub:#a89c90;--line:#3a342e;--me:#c9a227;--them:#2f2a25;--acc:#e8835a;--acc-ink:#1d1a17;--warn:#ff7b6b;--ok:#6fcf97;--shadow:none}}
 *{box-sizing:border-box}
+.ex{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}.ex button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:14px}
+.hs{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 12px;font-size:14px}.hs span{flex:1}.hs button{border:0;background:none;color:var(--sub);font-size:18px}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;cursor:pointer}
 a{color:inherit}
@@ -131,6 +138,7 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
 <div class="sheet" id="sAdd"><div class="pane" role="dialog" aria-labelledby="hAdd">
   <h2 id="hAdd">직원 초대</h2>
   <p>비서에게 "이런 일 할 직원 만들어 줘"라고 말해도 돼요. 얼굴 그림은 비서가 그려 줘요.</p>
+  <div class="ex" id="exAdd"></div>
   <label for="fName">이름</label><input id="fName" maxlength="30" placeholder="예: 토리">
   <label for="fRole">하는 일</label><input id="fRole" maxlength="60" placeholder="예: 장보기 목록·가계부 정리">
   <label for="fTone">말투 (안 써도 돼요)</label><input id="fTone" maxlength="60" placeholder="예: 친구처럼 다정한 반말">
@@ -171,7 +179,8 @@ const EN = {"우리 팀":"My team","초대":"Invite","직원":"Agents","단톡�
  "이름을 지어 주세요":"Give me a name","저장":"Save","파일 보기":"File","↓ 새 메시지":"↓ New messages","복사되었어요":"Copied",
  "단톡방이 아직 없어요. '방 만들기'로 여러 직원을 한 방에 넣어 보세요.":"No group chats yet. Create one and add a few agents.",
  "처음이면 비서와 먼저 이야기해 보세요. 결제·게시·제출은 직원이 하지 않고 직접 눌러요.":"Start by talking to your secretary.",
- "여기에 놓으면 넣어요":"Drop to attach","비서":"Secretary","보안":"Security","팀 비서":"Team secretary"};
+ "여기에 놓으면 넣어요":"Drop to attach","예: 토리":"e.g. Toby","예: 장보기 목록·가계부 정리":"e.g. Grocery list and budget","예: 친구처럼 다정한 반말":"e.g. Friendly and casual",
+ "비서에게 \"이런 일 할 직원 만들어 줘\"라고 말해도 돼요. 얼굴 그림은 비서가 그려 줘요.":"You can also ask your secretary to make an agent for you.","비서":"Secretary","보안":"Security","팀 비서":"Team secretary"};
 const T = t => (LANG === "en" && typeof t === "string" && EN[t] !== undefined) ? EN[t] : t;
 function translateDom(root) {
   if (LANG !== "en") return;
@@ -208,7 +217,7 @@ async function loadUI() {
   const u = ST.ui; document.body.className = "L-" + (u.layout || "chat");
   if (u.accent) document.documentElement.style.setProperty("--acc", u.accent);
   if (u.font) document.body.style.fontSize = u.font + "px";
-  document.title = u.team || T("우리 팀"); head();
+  document.title = T(u.team || "우리 팀"); head();
 }
 function face(s) {
   const d = el("div", "av");
@@ -252,6 +261,34 @@ function view(url, name, kind, dl) {
 function closeView() { $("#viewer").classList.remove("on"); $("#vBody").textContent = ""; }
 $("#vClose").onclick = () => history.back();
 
+
+// ── 11-28 usability: invite examples, home-screen tip ──
+const EXAMPLES = LANG === "en"
+  ? [["Writer", "Writes and edits posts, emails and short copy"], ["Researcher", "Looks things up and sums them up with sources"], ["Planner", "Keeps my schedule and to-do list in order"]]
+  : [["글쓰기", "글·메일·짧은 문구를 쓰고 다듬어요"], ["조사", "궁금한 걸 찾아보고 출처와 함께 정리해요"], ["일정", "일정과 할 일 목록을 챙겨요"]];
+const EXLABEL = LANG === "en" ? ["✍️ Writer", "🔎 Researcher", "🗓 Planner"] : ["✍️ 글 쓰는 직원", "🔎 조사 직원", "🗓 일정·할 일 직원"];
+function exButtons(onPick) {
+  const w = el("div", "ex");
+  EXAMPLES.forEach(([n, r], i) => { const b = el("button", null, EXLABEL[i]); b.type = "button"; b.onclick = () => onPick(n, r); w.append(b); });
+  return w;
+}
+function openAdd(n, r) {
+  ["#fName", "#fRole", "#fTone"].forEach(x => $(x).value = "");
+  if (n) { $("#fName").value = n; $("#fRole").value = r; }
+  sheet("#sAdd", true); setTimeout(() => $(n ? "#mk" : "#fName").focus(), 50);
+}
+function homeTip() {
+  const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
+  if (standalone || !phone || LS.get("hsTip") === "x") return null;
+  const ios = /iPhone|iPad/i.test(navigator.userAgent);
+  const t = LANG === "en"
+    ? (ios ? "Tip: tap Share → Add to Home Screen to open it like an app." : "Tip: tap ⋮ → Add to Home screen to open it like an app.")
+    : (ios ? "공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 열려요." : "⋮ → '홈 화면에 추가'를 누르면 앱처럼 열려요.");
+  const d = el("div", "hs"); d.append(el("span", null, "📲 " + t)); const x = el("button", null, "×"); x.type = "button"; x.setAttribute("aria-label", "close");
+  x.onclick = () => { LS.set("hsTip", "x"); d.remove(); }; d.append(x); return d;
+}
+
 // ── staff list ──
 function drawList(L) {
   if (!ST.list.length) L.append(el("div", "empty", "직원이 아직 없어요."));
@@ -286,16 +323,24 @@ async function loadList() {
   if (ST.cur) { head(); return; }
   const m = $("#main"); m.textContent = "";
   const tabs = el("div", "tabs"); for (const [k, lab] of [["staff", "직원"], ["rooms", "단톡방"]]) { const b = el("button", ST.tab === k ? "on" : "", lab); b.onclick = () => { ST.tab = k; LS.set("tab", k); loadList(); }; tabs.append(b); } m.append(tabs);
+  const tip = homeTip(); if (tip) m.prepend(tip);
   const L = el("div", "list"); (ST.tab === "rooms" ? drawRooms : drawList)(L); m.append(L);
+  if (ST.tab === "staff" && !ST.list.some(x => x.kind !== "비서" && x.kind !== "보안") && ST.list.length < ST.max) {
+    const q = el("div", "note"); q.append(el("div", null, LANG === "en" ? "Invite your first agent:" : "첫 직원을 초대해 보세요:")); q.append(exButtons(openAdd)); m.append(q);
+  }
   if (ST.tab === "rooms") { const q = el("div", "note"); const b = el("button", "pill", "방 만들기"); b.onclick = openRoomSheet; q.append(b); m.append(q); }
   if (ST.push) { const q = el("div", "note"); const b = el("button", "bell", ST.pushOn ? "🔔 폰 알림 켜짐" : "🔔 폰 알림 켜기"); b.onclick = enablePush; q.append(b); m.append(q); }
   m.append(el("div", "note", "처음이면 비서와 먼저 이야기해 보세요. 결제·게시·제출은 직원이 하지 않고 직접 눌러요."));
-  if (ST.qr) { const q = el("div", "note"); const b = el("button", "ghost", "📱 폰에서 열기 · Open on phone"); b.onclick = () => view("/api/qr", "폰 카메라로 찍어 주세요 · Scan with your phone", "img", null); q.append(b); m.append(q); }
+  if (ST.qr) { const q = el("div", "note"); const b = el("button", "ghost", "📱 폰에서 열기 · Open on phone"); b.onclick = () => { view("/api/qr", "폰 카메라로 찍어 주세요 · Scan with your phone", "img", null);
+    const g = el("div", "note"); g.append(el("div", null, LANG === "en" ? "First, install Tailscale on your phone and sign in with the same account as this Mac:" : "먼저 폰에 Tailscale 앱을 깔고 이 맥과 같은 계정으로 로그인해 주세요:"));
+    const a = el("a", null, "tailscale.com/download"); a.href = "https://tailscale.com/download"; a.target = "_blank"; a.rel = "noopener noreferrer"; g.append(a);
+    g.append(el("div", null, LANG === "en" ? "Then scan the QR, enter the 8-digit code, and add it to your Home Screen." : "그다음 QR을 찍고, 입장 번호 8자리를 넣고, 홈 화면에 추가하면 끝이에요.")); $("#vBody").append(g); };
+    q.append(b); m.append(q); }
   $("#add").disabled = ST.list.length >= ST.max;
 }
 function head() {
   const s = ST.mode === "room" ? null : ST.list.find(x => x.id === ST.cur), r = ST.mode === "room" ? ST.rooms.find(x => x.id === ST.cur) : null;
-  $("#ttl").textContent = ST.cur ? (r ? "👥 " + r.name : s ? s.name : "") : (ST.ui.team || T("우리 팀"));
+  $("#ttl").textContent = ST.cur ? (r ? "👥 " + r.name : s ? s.name : "") : T(ST.ui.team || "우리 팀");
   $("#back").hidden = !ST.cur; $("#more").hidden = !ST.cur || (s && (s.kind === "비서" || s.kind === "보안")); $("#add").hidden = !!ST.cur; $("#ft").hidden = !ST.cur;
 }
 
@@ -440,7 +485,8 @@ document.addEventListener("mouseup", () => {
 function sheet(id, on) { $(id).classList.toggle("on", on); }
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => document.querySelectorAll(".sheet").forEach(s => s.classList.remove("on")));
 document.querySelectorAll(".sheet").forEach(s => s.addEventListener("click", e => { if (e.target === s) s.classList.remove("on"); }));
-$("#add").onclick = () => { ["#fName", "#fRole", "#fTone"].forEach(x => $(x).value = ""); sheet("#sAdd", true); setTimeout(() => $("#fName").focus(), 50); };
+$("#add").onclick = () => openAdd();
+$("#exAdd").append(exButtons((n, r) => { $("#fName").value = n; $("#fRole").value = r; $("#mk").focus(); }));
 $("#mk").onclick = async () => {
   $("#mk").disabled = true;
   try { await post("/api/staff/add", { name: $("#fName").value, role: $("#fRole").value, tone: $("#fTone").value }); sheet("#sAdd", false); toast("새 직원이 생겼어요"); loadList(); }

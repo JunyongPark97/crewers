@@ -13,7 +13,19 @@ curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/instal
 You can [read the script](install.sh) first, or clone and run it yourself:
 `git clone --branch v1.0.0 https://github.com/JunyongPark97/crewers && cd crewers && ./install.sh`
 
+To use it from your phone as well, install Tailscale (free for personal use) on the Mac and the phone and sign in with the same account: [Mac](https://tailscale.com/download/mac) · [iPhone](https://tailscale.com/download/ios) · [Android](https://tailscale.com/download/android). If you only use it on the Mac, you don't need Tailscale.
+
 <p align="center"><img src="docs/demo.gif" alt="demo" width="300"></p>
+
+## Your first 5 minutes
+
+1. Paste the command above into Terminal. If Claude Code isn't installed, it offers to install it for you.
+2. Sign in once in the browser. This sign-in is for your agents and is kept apart from your usual Claude settings.
+3. Your team opens in the browser.
+4. Tap **Writer**, **Researcher** or **Planner** to invite your first agent, then say hi.
+5. For your phone: install Tailscale there, run `crewers phone`, scan the QR, enter the 8-digit code once, and add it to your Home Screen.
+
+Later, `crewers open` opens it again, `crewers stop` and `crewers start` turn it off and on, and `crewers uninstall` removes everything.
 
 ## What you get
 

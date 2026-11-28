@@ -1,0 +1,66 @@
+#!/bin/bash
+# crewers — everyday commands. Installed as <home>/server/crewers and linked to ~/.local/bin/crewers.
+#   crewers open        open your team in the browser (one-time local sign-in link)
+#   crewers phone       show the phone QR, address and entry code again
+#   crewers status      is it running?
+#   crewers stop        stop it (it starts again at next login)
+#   crewers start       start it again
+#   crewers uninstall   stop it and remove everything it installed (asks first)
+set -u
+SELF="$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$0")"
+CK="$(dirname "$(dirname "$SELF")")"
+SRV="$CK/server/crewers-server"
+LABEL="io.crewers.server"; DOM="gui/$(id -u)"; PL="$HOME/Library/LaunchAgents/$LABEL.plist"
+PORT="$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:CREWERS_PORT' "$PL" 2>/dev/null || echo 8750)"
+[ -x "$SRV" ] || { echo "crewers: can't find the server next to this command ($SRV)."; exit 1; }
+up() { curl -s -o /dev/null -m 2 "http://127.0.0.1:$PORT/"; }
+TS="$(command -v tailscale || true)"; [ -z "$TS" ] && [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ] && TS=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+
+case "${1:-help}" in
+  open)
+    up || { launchctl kickstart -k "$DOM/$LABEL" >/dev/null 2>&1; sleep 1; }
+    open "$(CREWERS_HOME="$CK" CREWERS_PORT="$PORT" "$SRV" url)" ;;
+  phone)
+    if [ ! -f "$CK/server/public-host" ]; then
+      echo "Phone access is off. Install Tailscale on this Mac and your phone (same account), then run the installer again."
+      echo "폰 접속이 꺼져 있어요. 맥과 폰에 Tailscale을 깔고(같은 계정) 설치 스크립트를 다시 실행해 주세요."; exit 0
+    fi
+    echo "1) Phone: install Tailscale and sign in with the same account · 폰에 Tailscale을 깔고 같은 계정으로 로그인"
+    echo "   https://tailscale.com/download"
+    echo "2) Open · 열기:  https://$(cat "$CK/server/public-host")"
+    echo "3) Entry code (once per new device) · 입장 번호(새 기기에서 한 번):  $(cat "$CK/server/entry-code.txt" 2>/dev/null)"
+    echo "4) Share → Add to Home Screen · 공유 → 홈 화면에 추가"
+    [ -f "$CK/server/qr.png" ] && open -a Preview "$CK/server/qr.png" ;;
+  status)
+    if up; then echo "running · 켜져 있어요 (http://127.0.0.1:$PORT)"; else echo "stopped · 꺼져 있어요 (crewers start)"; fi ;;
+  stop)
+    launchctl bootout "$DOM/$LABEL" 2>/dev/null; echo "stopped · 껐어요 (starts again at next login · 다음 로그인 때 다시 켜져요)" ;;
+  start)
+    launchctl bootstrap "$DOM" "$PL" 2>/dev/null || launchctl kickstart -k "$DOM/$LABEL"
+    for i in 1 2 3 4 5 6 7 8 9 10; do up && break; sleep 0.5; done
+    up && echo "running · 켜졌어요" || echo "did not start — see $CK/server/server.log" ;;
+  uninstall)
+    case "$CK" in "$HOME"/*) ;; *) echo "crewers: unexpected install folder ($CK) — stopping."; exit 1;; esac
+    [ "$CK" != "$HOME" ] || { echo "crewers: unexpected install folder — stopping."; exit 1; }
+    echo "This removes the server, its login item and EVERYTHING in $CK (your agents' chats and files)."
+    echo "$CK 안의 모든 것(직원 대화·파일)과 로그인 항목을 지워요."
+    printf "Type 'delete' to continue · 계속하려면 delete 를 입력: "; read -r a
+    [ "$a" = delete ] || { echo "cancelled · 취소했어요"; exit 0; }
+    launchctl bootout "$DOM/$LABEL" 2>/dev/null; rm -f "$PL"
+    if [ -n "$TS" ] && "$TS" serve status --json 2>/dev/null | python3 -c '
+import json, sys
+port = sys.argv[1]; d = json.load(sys.stdin)
+ours = any(k.endswith(":8443") and any((h or {}).get("Proxy", "").rstrip("/") == "http://127.0.0.1:" + port for h in (v.get("Handlers") or {}).values())
+           for k, v in (d.get("Web") or {}).items())
+sys.exit(0 if ours else 1)' "$PORT"; then "$TS" serve --https=8443 off >/dev/null 2>&1 && echo "tailscale serve :8443 off"; fi
+    L="$HOME/.local/bin/crewers"; [ -L "$L" ] && [ "$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$L")" = "$SELF" ] && rm -f "$L"
+    python3 - "$CK" "$HOME" <<'PY'
+import os, shutil, sys
+ck, home = os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2])
+assert ck.startswith(home + os.sep) and os.path.dirname(ck) == home and os.path.isfile(os.path.join(ck, "server", "crewers-server"))
+shutil.rmtree(ck)
+PY
+    echo "removed · 다 지웠어요" ;;
+  *)
+    sed -n '2,9p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+esac

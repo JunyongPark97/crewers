@@ -32,7 +32,17 @@ die() { printf 'crewers: %s\n' "$*" >&2; exit 1; }
 # 0. requirements
 [ "$(uname)" = "Darwin" ] || die "macOS only for now (the sandbox uses macOS Seatbelt)."
 command -v python3 >/dev/null || die "python3 is required."
-command -v claude >/dev/null || die "Claude Code is required: https://code.claude.com (install it, then run this again)."
+if ! command -v claude >/dev/null; then
+  [ -x "$HOME/.local/bin/claude" ] && export PATH="$HOME/.local/bin:$PATH"
+fi
+if ! command -v claude >/dev/null; then
+  printf '\nClaude Code is not installed. Install it now with the official installer (claude.ai/install.sh)? · Claude Code가 없어요. 공식 설치를 지금 할까요? [Y/n] '
+  { read -r a < /dev/tty; } 2>/dev/null || a=n
+  case "$a" in n|N|no) die "Install Claude Code (https://code.claude.com), then run this again.";; esac
+  curl -fsSL https://claude.ai/install.sh | bash || die "Claude Code install failed — install it from https://code.claude.com and run this again."
+  export PATH="$HOME/.local/bin:$PATH"
+  command -v claude >/dev/null || die "Claude Code was installed but isn't on PATH yet — open a new terminal and run this again."
+fi
 case "$CK" in "$HOME"/*) ;; *) die "CREWERS_HOME must be inside your home folder.";; esac
 case "${CK#"$HOME"/}" in */*) die "CREWERS_HOME must be directly inside your home folder (e.g. ~/crewers), not deeper.";; esac
 [ "$CK" != "$HOME" ] || die "CREWERS_HOME cannot be your home folder itself."
@@ -45,6 +55,8 @@ chmod 700 "$CK"
 install -m 700 "$SRC/server/crewers-server" "$CK/server/crewers-server"
 install -m 700 "$SRC/server/guard" "$CK/server/guard"
 install -m 600 "$SRC/server/qr.swift" "$CK/server/qr.swift"
+install -m 700 "$SRC/bin/crewers" "$CK/server/crewers"
+install -m 600 "$SRC/ui/icon.png" "$CK/server/ui/icon.png"
 install -m 600 "$SRC/ui/index.html" "$CK/server/ui/index.html"   # the page lives with the server; staff cannot edit it
 [ -f "$SRC/ui/sw.js" ] && install -m 600 "$SRC/ui/sw.js" "$CK/server/ui/sw.js"
 [ -f "$SRC/server/push.py" ] && install -m 600 "$SRC/server/push.py" "$CK/server/push.py"   # optional phone notifications (needs: pip install cryptography)
@@ -100,7 +112,9 @@ if [ "${CREWERS_SKIP_LOGIN:-}" = 1 ]; then
 elif CLAUDE_CONFIG_DIR="$CK/.claude-home" claude auth status 2>/dev/null | grep -q '"loggedIn": *true'; then
   say "Claude sign-in for the crew: already done"
 else
-  say "Sign in to Claude for the crew (opens your browser once)"
+  say "Sign in to Claude for your agents (opens your browser once)"
+  echo "Your agents use their own Claude settings, separate from your usual ~/.claude — so you sign in once more here."
+  echo "AI 직원이 쓸 로그인을 한 번 해요. 내 평소 Claude 설정과 따로라서 한 번 더 로그인해요."
   CLAUDE_CONFIG_DIR="$CK/.claude-home" claude auth login || die "sign-in did not finish — run ./install.sh again."
 fi
 
@@ -160,15 +174,24 @@ chmod 600 "$PL"
 launchctl bootout "gui/$(id -u)/io.crewers.server" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PL"
 for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.5; done
+# the 'crewers' command (open / phone / stop / start / status / uninstall)
+mkdir -p "$HOME/.local/bin"
+LNK="$HOME/.local/bin/crewers"
+if [ ! -e "$LNK" ] && [ ! -L "$LNK" ]; then ln -s "$CK/server/crewers" "$LNK"
+elif [ -L "$LNK" ]; then case "$(readlink "$LNK")" in */server/crewers) ln -sf "$CK/server/crewers" "$LNK";; *) echo "note: $LNK points somewhere else — left as is. Use $CK/server/crewers";; esac
+else echo "note: $LNK already exists — left as is. Use $CK/server/crewers"; fi
+case ":$PATH:" in *":$HOME/.local/bin:"*) CMD=crewers;; *) CMD="$HOME/.local/bin/crewers";; esac
 URL="$(CREWERS_HOME="$CK" CREWERS_PORT="$PORT" "$CK/server/crewers-server" url)"
 [ "${CREWERS_NO_OPEN:-}" = 1 ] || open "$URL" 2>/dev/null || true
 
 say "Done. Your team is open in the browser."
 cat <<EOF
+Next · 다음:        tap an example (Writer / Researcher / Planner) to invite your first agent · 예시 버튼으로 첫 직원 초대
+Open again:         $CMD open
+Phone QR again:     $CMD phone
+Stop / start:       $CMD stop   ·   $CMD start
+Remove everything:  $CMD uninstall
 Runs at login as:   io.crewers.server  (~/Library/LaunchAgents/io.crewers.server.plist)
-Stop it:            launchctl bootout gui/$(id -u)/io.crewers.server
-Remove it:          launchctl bootout gui/$(id -u)/io.crewers.server; rm ~/Library/LaunchAgents/io.crewers.server.plist; rm -rf "$CK"
-Open again later:   CREWERS_HOME="$CK" "$CK/server/crewers-server" url
 Check the walls:    "${SRC}/tests/run-block-tests.sh"
 EOF
 }
