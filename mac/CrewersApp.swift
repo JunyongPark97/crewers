@@ -7,6 +7,7 @@ import ServiceManagement
 import WebKit
 import CoreImage.CIFilterBuiltins
 import UserNotifications
+import CryptoKit
 
 let KO = (Locale.preferredLanguages.first ?? "en").hasPrefix("ko")
 func L(_ en: String, _ ko: String) -> String { KO ? ko : en }
@@ -81,6 +82,8 @@ final class Model: ObservableObject {
     @Published var checked = false
     @Published var hasClaude = false
     @Published var installed = false
+    @Published var updateBuild = 0          // newer build offered by the update address (0 = none)
+    @Published var updating = ""
     @Published var signedIn = false
     @Published var phoneOn = false
     @Published var hasTailscale = false
@@ -114,6 +117,73 @@ final class Model: ObservableObject {
             let rc = await self.run("/bin/bash", [RES + "/install.sh"], env: ["CREWERS_UPDATE_ONLY": "1", "CREWERS_SKIP_LOGIN": "1", "CREWERS_NO_OPEN": "1", "CREWERS_HOME": CK])
             if rc == 0 { self.stampVersion() } else { self.say(L("Update failed — see the lines above.", "새 판으로 못 바꿨어요 — 위 줄을 봐 주세요.")) }
         }
+    }
+
+    // MARK: app updates
+    // Only when the build sets CrewersUpdateURL (an https address). The app asks <url>/latest.json, and on "Update"
+    // downloads <url>/crewers.dmg, checks its sha256, Apple's notarization and that it is signed by the same team as
+    // this app, then swaps /Applications/crewers.app after quitting and opens the new one.
+    var updateURL: String { (Bundle.main.object(forInfoDictionaryKey: "CrewersUpdateURL") as? String) ?? "" }
+    var myBuild: Int { Int(appVersion) ?? 0 }
+    private var updateSha = ""
+
+    func checkUpdate() async {
+        guard updateURL.hasPrefix("https://"), let u = URL(string: updateURL + "/latest.json") else { return }
+        var rq = URLRequest(url: u); rq.cachePolicy = .reloadIgnoringLocalCacheData; rq.timeoutInterval = 15
+        guard let (d, r) = try? await URLSession.shared.data(for: rq), (r as? HTTPURLResponse)?.statusCode == 200,
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let b = j["build"] as? Int, let sha = j["sha256"] as? String, sha.count == 64 else { return }
+        if b > myBuild { updateSha = sha.lowercased(); updateBuild = b } else { updateBuild = 0 }
+    }
+
+    func applyUpdate() {
+        guard updateBuild > 0, updating.isEmpty, let u = URL(string: updateURL + "/crewers.dmg") else { return }
+        updating = L("Downloading…", "받는 중…")
+        Task { @MainActor in
+            let fm = FileManager.default
+            let dir = fm.temporaryDirectory.appendingPathComponent("crewers-update-" + UUID().uuidString)
+            let mnt = dir.appendingPathComponent("mnt"), newApp = dir.appendingPathComponent("crewers.app")
+            @MainActor func fail(_ why: String) { self.say(why); self.updating = ""; NSSound.beep() }
+            do { try fm.createDirectory(at: mnt, withIntermediateDirectories: true) } catch { return fail("\(error.localizedDescription)") }
+            guard let (tmp, r) = try? await URLSession.shared.download(from: u), (r as? HTTPURLResponse)?.statusCode == 200,
+                  let data = try? Data(contentsOf: tmp) else { return fail(L("Download failed.", "받지 못했어요.")) }
+            let got = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            guard got == updateSha else { return fail(L("The file did not match — not installed.", "파일이 맞지 않아요 — 설치하지 않았어요.")) }
+            let dmg = dir.appendingPathComponent("crewers.dmg")
+            do { try data.write(to: dmg) } catch { return fail("\(error.localizedDescription)") }
+            self.updating = L("Checking…", "확인하는 중…")
+            guard await self.run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt.path, dmg.path]) == 0 else { return fail(L("Could not open the update.", "새 판을 열지 못했어요.")) }
+            let src = mnt.appendingPathComponent("crewers.app").path
+            let signed = await self.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", src]) == 0
+            let gk = await self.run("/usr/sbin/spctl", ["-a", "-t", "exec", src]) == 0
+            let srcTeam = await self.teamID(src), myTeam = await self.teamID(Bundle.main.bundlePath)
+            let sameTeam = !srcTeam.isEmpty && srcTeam == myTeam
+            var copied = false
+            if signed && gk && sameTeam { copied = await self.run("/usr/bin/ditto", [src, newApp.path]) == 0 }
+            await self.run("/usr/bin/hdiutil", ["detach", "-quiet", mnt.path])
+            guard signed && gk && sameTeam else { return fail(L("The update is not signed by crewers — not installed.", "crewers가 서명한 새 판이 아니에요 — 설치하지 않았어요.")) }
+            guard copied else { return fail(L("Could not copy the update.", "새 판을 복사하지 못했어요.")) }
+            // check the copy again (it is what we install)
+            let copyOK = await self.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", newApp.path]) == 0
+            let copyTeam = await self.teamID(newApp.path)
+            guard copyOK && copyTeam == myTeam else { return fail(L("The copied update failed the check — not installed.", "복사한 새 판이 검사를 통과하지 못했어요 — 설치하지 않았어요.")) }
+            // swap after we quit: fixed script, paths only as arguments
+            let sh = "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; " +
+                     "if /bin/mv \"$3\" \"$4/old.app\" && /usr/bin/ditto \"$2\" \"$3\"; then /usr/bin/open \"$3\"; " +
+                     "else /bin/rm -rf \"$3\"; /bin/mv \"$4/old.app\" \"$3\"; /usr/bin/open \"$3\"; fi"
+            let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash")
+            p.arguments = ["-c", sh, "crewers-update", String(ProcessInfo.processInfo.processIdentifier), newApp.path, Bundle.main.bundlePath, dir.path]
+            p.standardInput = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+            do { try p.run() } catch { return fail("\(error.localizedDescription)") }
+            self.updating = L("Restarting…", "다시 켜는 중…")
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func teamID(_ path: String) async -> String {
+        var out = ""
+        await crewers.run("/usr/bin/codesign", ["-dv", path]) { out += $0 + "\n" }
+        return out.split(separator: "\n").first { $0.hasPrefix("TeamIdentifier=") }.map { String($0.dropFirst(15)) }.flatMap { $0 == "not set" ? nil : $0 } ?? ""
     }
 
     func say(_ s: String) { log.append(s); if log.count > 400 { log.removeFirst(log.count - 400) } }
@@ -419,7 +489,18 @@ struct MainView: View {
             else { SetupView().frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         .frame(minWidth: 380, minHeight: 480)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if m.updateBuild > 0 {
+                HStack {
+                    Text(m.updating.isEmpty ? L("A new version of crewers is ready.", "crewers 새 판이 있어요.") : m.updating).font(.callout)
+                    Spacer()
+                    Button(L("Update", "업데이트")) { m.applyUpdate() }.buttonStyle(.borderedProminent).disabled(!m.updating.isEmpty)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 8).background(.bar)
+            }
+        }
         .task { if !m.checked { await m.refresh() } }
+        .task { while !Task.isCancelled { await m.checkUpdate(); try? await Task.sleep(nanoseconds: 3 * 3600 * 1_000_000_000) } }
     }
 }
 
@@ -564,6 +645,7 @@ struct CrewersApp: App {
             .windowResizability(.contentSize)
         MenuBarExtra {
             Button(L("Open crewers", "crewers 열기")) { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+            if m.updateBuild > 0 { Button(L("Update crewers", "crewers 업데이트")) { m.applyUpdate() }.disabled(!m.updating.isEmpty) }
             Button(L("Use on your phone…", "폰에서도 쓰기…")) { openWindow(id: "phone"); NSApp.activate(ignoringOtherApps: true) }.disabled(!m.ready)
             Divider()
             Button(L("Start", "켜기")) { m.start() }.disabled(!m.installed)

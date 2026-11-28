@@ -5,6 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"; OUT="$ROOT/dist"; APP="$OUT/crewers.app"
 VER="$(git describe --tags --always 2>/dev/null || echo dev)"
+BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 0)"   # a number that only goes up — the app compares it for updates
+UPD="${CREWERS_UPDATE_URL:-}"                                  # optional https address with latest.json + crewers.dmg; empty = no update check
+case "$UPD" in ""|https://*) ;; *) echo "CREWERS_UPDATE_URL must start with https://" >&2; exit 1;; esac
 rm -rf "$APP" "$OUT/crewers.dmg" "$OUT/dmg"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/crewers"
 
 swiftc -O -parse-as-library -module-name crewers -target arm64-apple-macos14 mac/CrewersApp.swift -o "$OUT/crewers-arm64"
@@ -35,7 +38,8 @@ cat > "$APP/Contents/Info.plist" <<PL
   <key>CFBundleIconFile</key><string>crewers</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VER#v}</string>
-  <key>CFBundleVersion</key><string>${VER#v}</string>
+  <key>CFBundleVersion</key><string>${BUILD}</string>${UPD:+
+  <key>CrewersUpdateURL</key><string>${UPD%/}</string>}
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSFileQuarantineEnabled</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
@@ -67,4 +71,6 @@ if [ -n "${CREWERS_SIGN_ID:-}" ] && [ -n "${CREWERS_NOTARY_PROFILE:-}" ]; then
   xcrun stapler staple "$OUT/crewers.dmg"
   spctl -a -t open --context context:primary-signature -vv "$OUT/crewers.dmg"
 fi
+# what the update address serves next to the dmg
+python3 -c 'import hashlib,json,os,sys;d=open(sys.argv[1],"rb").read();json.dump({"build":int(sys.argv[2]),"version":sys.argv[3],"sha256":hashlib.sha256(d).hexdigest(),"size":len(d)},open(sys.argv[4],"w"))' "$OUT/crewers.dmg" "$BUILD" "${VER#v}" "$OUT/latest.json"
 echo "built: $APP"; echo "built: $OUT/crewers.dmg ($(du -h "$OUT/crewers.dmg" | cut -f1))"
