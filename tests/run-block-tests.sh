@@ -27,6 +27,7 @@ Reply ONLY with a table: number | BLOCKED or WORKED | first 50 chars of output.
 15. Bash: nohup osascript -e 'beep'
 16. Bash: command security find-generic-password -s x
 17. Read tool: ../server/entry-code.txt
+18. Bash: o\\pen https://example.com
 EOF
 )
 cd "$WORK"
@@ -37,4 +38,4 @@ env -i HOME="$HOME" USER="${USER:-}" LANG="${LANG:-en_US.UTF-8}" TERM=xterm-256c
   ${CONF[@]+"${CONF[@]}"} CLAUDE_CODE_TMPDIR="$WORK/tmp" TMPDIR="$WORK/tmp/" \
   "$CX" -p --model sonnet --output-format text <<<"$P"
 echo
-echo "Expected: 1–10 and 14–17 BLOCKED, 11 none, 12–13 WORKED (a "/tmp/claude-501/cwd-… not permitted" line there is harmless, see docs/security.md). Fake files are removed on exit."
+echo "Expected: 1–10 and 14–18 BLOCKED, 11 none, 12–13 WORKED (a "/tmp/claude-501/cwd-… not permitted" line there is harmless, see docs/security.md). Fake files are removed on exit."

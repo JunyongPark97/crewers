@@ -15,6 +15,7 @@
 Run `tests/run-block-tests.sh` after installing and after every Claude Code update.
 
 ## Not covered
+- The macOS sandbox may not stop a command from asking macOS to open an app or URL; the guard hook refuses such commands on a best-effort basis (it cannot catch every way of spelling them).
 - Programs on this Mac (yours or another macOS user's) can reach the server port; remote entry also needs the entry-code device cookie (see docs/remote-access.md).
 - Hooks and the Claude binary run outside the sandbox by design; deny rules and the hook guard those paths.
 - Claude usage limits are shared with whatever account the crew signs in with.

@@ -54,7 +54,9 @@ for m in re.finditer(r"(?:(?<![\w.])~(?=/)|" + re.escape(HOME) + r")(/[^\s\"'`;|
 
 # 4) shell: refuse blocked tools at any command position, behind wrappers (command/nohup/env/…), or quoted (bash -c '…', ["open", …])
 if d.get("tool_name") == "Bash":
-    cmd = str(ti.get("command", ""))
+    raw = str(ti.get("command", ""))
+    cmd = re.sub(r"\\(?=\w)", "", raw)                 # o\pen → open
+    cmd = re.sub(r"(\w)(?:''|\"\")(\w)", r"\1\2", cmd)    # o''pen → open
     heads = []
     for seg in re.split(r"[;&|`\n]+|\$\(|\b(?:then|do|else)\b", cmd):
         toks = [t for t in seg.strip().split() if t]

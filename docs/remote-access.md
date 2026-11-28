@@ -15,6 +15,7 @@ crewers itself always listens on `127.0.0.1` only; the phone reaches it through 
 - Requests through Serve must carry your Tailscale login (`Tailscale-User-Login`) **and** come from a device registered with the entry code.
 - The first time on a new device you type the entry code once; the device then gets an HttpOnly cookie for 90 days.
 - 5 wrong codes in 10 minutes → locked for the rest of the 10 minutes. Codes are compared in constant time.
+- The 5-try limit is shared, so someone who can reach the address could lock you out for 10 minutes by guessing wrong on purpose. Your tailnet policy (below) keeps others from reaching it at all.
 
 ## Lock it down further (recommended)
 In your tailnet policy, allow only your own devices to reach port 8443 on this Mac. If you share the Mac with someone (Share), `autogroup:shared` is a source you can allow or deny; avoid broad `"src": ["*"]` rules — `*` includes shared users.

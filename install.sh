@@ -101,7 +101,7 @@ Phone access needs Tailscale (free for personal use):
 폰 접속에는 Tailscale이 필요해요: 맥·폰에 깔고 같은 계정으로 로그인한 뒤 ./install.sh 를 다시 실행해 주세요.
 EOF
   else
-    if "$TS" funnel status 2>/dev/null | grep -qi "funnel on"; then die "Tailscale Funnel (public internet) is ON on this Mac. Turn it off first: tailscale funnel reset"; fi
+    if "$TS" serve status --json 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);sys.exit(0 if any(d.get("AllowFunnel") or {}) else 1)' 2>/dev/null || "$TS" funnel status 2>/dev/null | grep -qi "funnel on"; then die "Tailscale Funnel (public internet) is ON on this Mac. Turn it off first: tailscale funnel reset"; fi
     INFO="$("$TS" status --json | python3 -c 'import json,sys;d=json.load(sys.stdin);s=d["Self"];u=(d.get("User") or {}).get(str(s["UserID"]),{});print(s["DNSName"].rstrip("."), u.get("LoginName",""))')"
     DNS="${INFO% *}"; OWNER="${INFO#* }"
     [ -n "$DNS" ] && [ -n "$OWNER" ] || die "could not read this Mac's Tailscale name/login."
@@ -109,7 +109,7 @@ EOF
     case "$a" in n|N|no) die "Sign Tailscale in with your own account, then run ./install.sh again.";; esac
     if "$TS" serve status 2>/dev/null | grep -q ":8443" && ! "$TS" serve status 2>/dev/null | grep -q "127.0.0.1:$PORT"; then die "port 8443 of tailscale serve is already used by something else."; fi
     "$TS" serve --bg --https=8443 "http://127.0.0.1:$PORT" >/dev/null
-    "$TS" funnel status 2>/dev/null | grep -qi "funnel on" && die "Funnel turned on unexpectedly — stopping. Run: tailscale serve --https=8443 off"
+    "$TS" serve status --json 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);sys.exit(0 if any(d.get("AllowFunnel") or {}) else 1)' 2>/dev/null && die "Funnel turned on unexpectedly — stopping. Run: tailscale serve --https=8443 off"
     printf '%s\n' "$DNS:8443" > "$CK/server/public-host"; printf '%s\n' "$OWNER" > "$CK/server/owner.txt"; chmod 600 "$CK/server/public-host" "$CK/server/owner.txt"
     [ -f "$CK/server/entry-code.txt" ] || python3 -c 'import random,sys;r=random.SystemRandom();open(sys.argv[1],"w").write("".join(r.choice("0123456789") for _ in range(8))+"\n")' "$CK/server/entry-code.txt"
     chmod 600 "$CK/server/entry-code.txt"
