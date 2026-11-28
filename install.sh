@@ -113,7 +113,7 @@ PY
 # (sandbox, deny rules, hook — rewritten on every install anyway), then restart the server. Sign-in, phone and team files stay.
 if [ "${CREWERS_UPDATE_ONLY:-}" = 1 ]; then
   launchctl kickstart -k "gui/$(id -u)/io.crewers.server" >/dev/null 2>&1 || true
-  say "Updated · 새 판으로 바꿨어요"; exit 0
+  say "Updated · 새 버전으로 바꿨어요"; exit 0
 fi
 
 # 4. the crew signs in to Claude once, in its own config folder (your ~/.claude is not shared)

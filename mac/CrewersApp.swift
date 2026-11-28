@@ -116,9 +116,13 @@ final class Model: ObservableObject {
     /// After installing a new app, copy its server and page into ~/crewers and restart the server (keeps staff, chats, phone settings).
     func updateIfNeeded() {
         guard needsUpdate else { return }
-        step(L("Updating crewers…", "crewers 새 판으로 바꾸는 중…")) {
+        step(L("Updating crewers…", "crewers 새 버전으로 바꾸는 중…")) {
             let rc = await self.run("/bin/bash", [RES + "/install.sh"], env: ["CREWERS_UPDATE_ONLY": "1", "CREWERS_SKIP_LOGIN": "1", "CREWERS_NO_OPEN": "1", "CREWERS_HOME": CK])
-            if rc == 0 { self.stampVersion() } else { self.say(L("Update failed — see the lines above.", "새 판으로 못 바꿨어요 — 위 줄을 봐 주세요.")) }
+            if rc == 0 {
+                self.stampVersion()
+                for _ in 0..<20 { if await self.isUp() { break }; try? await Task.sleep(nanoseconds: 500_000_000) }
+                NotificationCenter.default.post(name: .crewersReload, object: nil)
+            } else { self.say(L("Update failed — see the lines above.", "새 버전으로 못 바꿨어요 — 위 줄을 봐 주세요.")) }
         }
     }
 
@@ -155,7 +159,7 @@ final class Model: ObservableObject {
             let dmg = dir.appendingPathComponent("crewers.dmg")
             do { try data.write(to: dmg) } catch { return fail("\(error.localizedDescription)") }
             self.updating = L("Checking…", "확인하는 중…")
-            guard await self.run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt.path, dmg.path]) == 0 else { return fail(L("Could not open the update.", "새 판을 열지 못했어요.")) }
+            guard await self.run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt.path, dmg.path]) == 0 else { return fail(L("Could not open the update.", "새 버전을 열지 못했어요.")) }
             let src = mnt.appendingPathComponent("crewers.app").path
             let signed = await self.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", src]) == 0
             let gk = await self.run("/usr/sbin/spctl", ["-a", "-t", "exec", src]) == 0
@@ -164,12 +168,12 @@ final class Model: ObservableObject {
             var copied = false
             if signed && gk && sameTeam { copied = await self.run("/usr/bin/ditto", [src, newApp.path]) == 0 }
             await self.run("/usr/bin/hdiutil", ["detach", "-quiet", mnt.path])
-            guard signed && gk && sameTeam else { return fail(L("The update is not signed by crewers — not installed.", "crewers가 서명한 새 판이 아니에요 — 설치하지 않았어요.")) }
-            guard copied else { return fail(L("Could not copy the update.", "새 판을 복사하지 못했어요.")) }
+            guard signed && gk && sameTeam else { return fail(L("The update is not signed by crewers — not installed.", "crewers가 서명한 새 버전이 아니에요 — 설치하지 않았어요.")) }
+            guard copied else { return fail(L("Could not copy the update.", "새 버전을 복사하지 못했어요.")) }
             // check the copy again (it is what we install)
             let copyOK = await self.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", newApp.path]) == 0
             let copyTeam = await self.teamID(newApp.path)
-            guard copyOK && copyTeam == myTeam else { return fail(L("The copied update failed the check — not installed.", "복사한 새 판이 검사를 통과하지 못했어요 — 설치하지 않았어요.")) }
+            guard copyOK && copyTeam == myTeam else { return fail(L("The copied update failed the check — not installed.", "복사한 새 버전이 검사를 통과하지 못했어요 — 설치하지 않았어요.")) }
             // swap after we quit: fixed script, paths only as arguments
             let sh = "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; " +
                      "if /bin/mv \"$3\" \"$4/old.app\" && /usr/bin/ditto \"$2\" \"$3\"; then /usr/bin/open \"$3\"; " +
@@ -355,7 +359,7 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
 
     func load() {
         Task {
-            if let u = await link() { tries = 0; view?.load(URLRequest(url: u)); return }
+            if let u = await link() { view?.load(URLRequest(url: u)); return }
             tries += 1
             view?.loadHTMLString("<body style='font:14px -apple-system;color:#888;display:grid;place-items:center;height:90vh'>"
                 + L("Starting crewers…", "crewers 켜는 중…") + "</body>", baseURL: nil)
@@ -369,6 +373,17 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
         if local(u) || u?.absoluteString == "about:blank" || u?.scheme == "blob" { decisionHandler(.allow); return }
         if a.targetFrame?.isMainFrame ?? true, let u = u, ["http", "https", "mailto"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
         decisionHandler(.cancel)
+    }
+
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { if local(w.url) { tries = 0 } }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { retryLater(e) }
+    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { retryLater(e) }
+    private func retryLater(_ e: Error) {
+        let ns = e as NSError   // not failures: a link handed to the browser (-999) or a file download (WebKit 102)
+        if (ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled) || (ns.domain == "WebKitErrorDomain" && ns.code == 102) { return }
+        guard tries < 15 else { return }
+        tries += 1
+        Task { @MainActor in try? await Task.sleep(nanoseconds: 1_500_000_000); self.load() }
     }
 
     func webView(_ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
@@ -514,7 +529,7 @@ struct MainView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if m.updateBuild > 0 {
                 HStack {
-                    Text(m.updating.isEmpty ? L("A new version of crewers is ready.", "crewers 새 판이 있어요.") : m.updating).font(.callout)
+                    Text(m.updating.isEmpty ? L("A new version of crewers is ready.", "crewers 새 버전이 있어요.") : m.updating).font(.callout)
                     Spacer()
                     Button(L("Update", "업데이트")) { m.applyUpdate() }.buttonStyle(.borderedProminent).disabled(!m.updating.isEmpty)
                 }
@@ -614,7 +629,7 @@ struct SettingsView: View {
                 Section(L("App", "앱")) {
                     Toggle(L("Open at login", "로그인할 때 열기"), isOn: Binding(get: { m.openAtLogin }, set: { m.setOpenAtLogin($0) }))
                     Toggle(L("Hide message text in notifications", "알림에 내용 숨기기"), isOn: $hideNotifyText)
-                    LabeledContent(L("Version", "판")) {
+                    LabeledContent(L("Version", "버전")) {
                         HStack {
                             Text(m.appVersion).monospacedDigit()
                             if m.updateBuild > 0 { Button(L("Update", "업데이트")) { m.applyUpdate() }.disabled(!m.updating.isEmpty) }
