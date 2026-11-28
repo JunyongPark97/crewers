@@ -20,7 +20,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 button{font:inherit;color:inherit;cursor:pointer}
 a{color:inherit}
 .app{max-width:640px;margin:0 auto;height:100%;display:flex;flex-direction:column;position:relative}
-header{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:2}
+header{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line);background:var(--head,var(--bg));color:var(--head-ink,var(--ink));position:sticky;top:0;z-index:2}
 header h1{font-size:19px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{border:0;background:none;padding:8px;border-radius:10px;font-size:20px;line-height:1;min-width:40px;min-height:40px}
 .ib:active{background:var(--line)}
@@ -42,7 +42,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
 .msg.me{align-self:flex-end;align-items:flex-end}
 .msg.them{align-self:flex-start;align-items:flex-start}
 .b{padding:10px 13px;border-radius:18px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;box-shadow:var(--shadow);user-select:text;-webkit-user-select:text}
-.me .b{background:var(--me);border-bottom-right-radius:6px;color:#2b2520}
+.me .b{background:var(--me);border-bottom-right-radius:6px;color:var(--me-ink,#2b2520)}
 .them .b{background:var(--them);border:1px solid var(--line);border-bottom-left-radius:6px}
 .b a{text-decoration:underline;word-break:break-all}
 .b code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:#0000000d;padding:1px 4px;border-radius:5px}
@@ -96,6 +96,20 @@ textarea:focus,input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .viewer iframe{width:100%;height:100%;border:0;background:#fff;border-radius:8px}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:12px;font-size:14px;display:none;z-index:10;max-width:calc(100% - 32px)}
 .note{font-size:13px;color:var(--sub);text-align:center;padding:4px 16px 12px}
+
+/* ── themes (look-alike colour/bubble skins; no logos or icons from those apps) ── */
+body.T-kakao{--bg:#bacee0;--card:#fff;--ink:#191919;--sub:#556677;--line:#a9bdd0;--me:#fee500;--me-ink:#191919;--them:#fff;--acc:#fee500;--acc-ink:#191919;--head:#bacee0;--head-ink:#191919;--shadow:none}
+body.T-kakao .b{border-radius:4px 14px 14px 14px;border:0!important}body.T-kakao .me .b{border-radius:14px 4px 14px 14px}
+body.T-whatsapp{--bg:#efeae2;--card:#fff;--ink:#111b21;--sub:#667781;--line:#e2ddd5;--me:#d9fdd3;--me-ink:#111b21;--them:#fff;--acc:#00a884;--acc-ink:#fff;--head:#008069;--head-ink:#fff;--shadow:0 1px .5px #0b141a21}
+body.T-whatsapp .b{border-radius:8px;border:0!important;box-shadow:var(--shadow)}body.T-whatsapp .me .b{border-top-right-radius:0}body.T-whatsapp .them .b{border-top-left-radius:0}
+body.T-discord{--bg:#313338;--card:#2b2d31;--ink:#dbdee1;--sub:#949ba4;--line:#3f4147;--me:transparent;--me-ink:#dbdee1;--them:transparent;--acc:#5865f2;--acc-ink:#fff;--head:#313338;--head-ink:#f2f3f5;--shadow:none}
+body.T-slack{--bg:#fff;--card:#fff;--ink:#1d1c1d;--sub:#616061;--line:#e8e8e8;--me:transparent;--me-ink:#1d1c1d;--them:transparent;--acc:#007a5a;--acc-ink:#fff;--head:#4a154b;--head-ink:#fff;--shadow:none}
+body.T-discord .msg,body.T-slack .msg{align-self:stretch!important;align-items:flex-start!important;max-width:100%}
+body.T-discord .b,body.T-slack .b{border:0!important;padding:2px 0!important;border-radius:0!important}
+body.T-line{--bg:#8cabd8;--card:#fff;--ink:#000;--sub:#33496b;--line:#7d9bc6;--me:#85e249;--me-ink:#000;--them:#fff;--acc:#06c755;--acc-ink:#fff;--head:#8cabd8;--head-ink:#000;--shadow:none}
+body.T-line .b{border-radius:18px;border:0!important}
+.sw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.sw button{border:2px solid var(--line);border-radius:12px;padding:8px 4px;background:var(--card);font-size:13px}.sw button.on{border-color:var(--acc)}
+.sw i{display:block;height:26px;border-radius:8px;margin-bottom:4px}.cl{display:flex;gap:10px;align-items:center;margin:6px 0}.cl label{flex:1;margin:0}.cl input{width:48px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px}
 body.L-cards .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 body.L-cards .st{flex-direction:column;text-align:center}
 body.L-cards .st small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -145,6 +159,16 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
   <div class="acts"><button class="ghost" data-close>닫기</button><button class="pill" id="mk">만들기</button></div>
 </div></div>
 
+<div class="sheet" id="sTheme"><div class="pane" role="dialog" aria-labelledby="hTheme">
+  <h2 id="hTheme">테마</h2>
+  <p>내 메신저처럼 꾸며요. 비서에게 "어둡게 해 줘"라고 해도 돼요.</p>
+  <div class="sw" id="swList"></div>
+  <div class="cl"><label for="cAcc">버튼 색</label><input type="color" id="cAcc"></div>
+  <div class="cl"><label for="cMe">내 말풍선</label><input type="color" id="cMe"></div>
+  <div class="cl"><label for="cBg">배경</label><input type="color" id="cBg"></div>
+  <div class="acts"><button class="ghost" id="thReset">색 처음대로</button><button class="pill" data-close>닫기</button></div>
+</div></div>
+
 <div class="sheet" id="sRoom"><div class="pane" role="dialog" aria-labelledby="hRoom">
   <h2 id="hRoom">단톡방 만들기</h2>
   <p>여러 직원을 한 방에 넣어요. @이름 으로 부르면 그 직원이 답하고, 안 부르면 모두 차례로 답해요.</p>
@@ -179,7 +203,7 @@ const EN = {"우리 팀":"My team","초대":"Invite","직원":"Agents","단톡�
  "이름을 지어 주세요":"Give me a name","저장":"Save","파일 보기":"File","↓ 새 메시지":"↓ New messages","복사되었어요":"Copied",
  "단톡방이 아직 없어요. '방 만들기'로 여러 직원을 한 방에 넣어 보세요.":"No group chats yet. Create one and add a few agents.",
  "처음이면 비서와 먼저 이야기해 보세요. 결제·게시·제출은 직원이 하지 않고 직접 눌러요.":"Start by talking to your secretary.",
- "여기에 놓으면 넣어요":"Drop to attach","예: 토리":"e.g. Toby","예: 장보기 목록·가계부 정리":"e.g. Grocery list and budget","예: 친구처럼 다정한 반말":"e.g. Friendly and casual",
+ "여기에 놓으면 넣어요":"Drop to attach","테마":"Theme","내 메신저처럼 꾸며요. 비서에게 \"어둡게 해 줘\"라고 해도 돼요.":"Make it look like the messenger you use. You can also ask your secretary to make it dark.","버튼 색":"Button colour","내 말풍선":"My bubble","배경":"Background","색 처음대로":"Reset colours","🎨 테마 · 내 메신저처럼 꾸미기":"🎨 Theme · make it look like your messenger","못 바꿨어요":"Could not change it","예: 토리":"e.g. Toby","예: 장보기 목록·가계부 정리":"e.g. Grocery list and budget","예: 친구처럼 다정한 반말":"e.g. Friendly and casual",
  "비서에게 \"이런 일 할 직원 만들어 줘\"라고 말해도 돼요. 얼굴 그림은 비서가 그려 줘요.":"You can also ask your secretary to make an agent for you.","비서":"Secretary","보안":"Security","팀 비서":"Team secretary"};
 const T = t => (LANG === "en" && typeof t === "string" && EN[t] !== undefined) ? EN[t] : t;
 function translateDom(root) {
@@ -215,7 +239,9 @@ async function loadUI() {
   try { ST.ui = await api("/api/ui"); } catch (e) { ST.ui = {}; }
   if (ST.ui.pv) { if (!ST.pv) ST.pv = ST.ui.pv; else if (ST.ui.pv !== ST.pv && !ST.atts.length && !ST.pending.length) { saveDraft(); location.reload(); return; } }
   const u = ST.ui; document.body.className = "L-" + (u.layout || "chat");
-  if (u.accent) document.documentElement.style.setProperty("--acc", u.accent);
+  document.body.classList.add("T-" + (u.theme || "crewers"));
+  const bs = document.body.style;   // optional colour overrides on top of the theme
+  for (const [k, v] of [["--acc", u.accent], ["--me", u.me], ["--bg", u.bg], ["--head", u.bg]]) { if (v) bs.setProperty(k, v); else bs.removeProperty(k); }
   if (u.font) document.body.style.fontSize = u.font + "px";
   document.title = T(u.team || "우리 팀"); head();
 }
@@ -261,6 +287,25 @@ function view(url, name, kind, dl) {
 function closeView() { $("#viewer").classList.remove("on"); $("#vBody").textContent = ""; }
 $("#vClose").onclick = () => history.back();
 
+
+
+// ── themes ──
+const THEMES = [["crewers", "crewers", "#fbf6ef", "#ffe27a"], ["kakao", "KakaoTalk-style", "#bacee0", "#fee500"], ["whatsapp", "WhatsApp-style", "#efeae2", "#d9fdd3"],
+  ["discord", "Discord-style", "#313338", "#5865f2"], ["slack", "Slack-style", "#4a154b", "#ffffff"], ["line", "LINE-style", "#8cabd8", "#85e249"]];
+async function saveTheme(p) { try { ST.ui = Object.assign(ST.ui, await post("/api/ui/theme", p)); } catch (e) { toast("못 바꿨어요"); return; } await loadUI(); drawTheme(); }
+function drawTheme() {
+  const w = $("#swList"); w.textContent = "";
+  for (const [k, n, c1, c2] of THEMES) {
+    const b = el("button"); b.type = "button"; if ((ST.ui.theme || "crewers") === k) b.className = "on";
+    const i = el("i"); i.style.background = "linear-gradient(90deg," + c1 + " 50%," + c2 + " 50%)"; b.append(i); b.append(el("span", null, n));
+    b.onclick = () => saveTheme({ theme: k, reset: true }); w.append(b);
+  }
+  const cs = getComputedStyle(document.body), hx = v => { v = (v || "").trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : "#ffffff"; };
+  $("#cAcc").value = hx(ST.ui.accent || cs.getPropertyValue("--acc")); $("#cMe").value = hx(ST.ui.me || cs.getPropertyValue("--me")); $("#cBg").value = hx(ST.ui.bg || cs.getPropertyValue("--bg"));
+}
+[["#cAcc", "accent"], ["#cMe", "me"], ["#cBg", "bg"]].forEach(([id, k]) => { $(id).onchange = () => saveTheme({ [k]: $(id).value }); });
+$("#thReset").onclick = () => saveTheme({ theme: ST.ui.theme || "crewers", reset: true });
+function openTheme() { drawTheme(); sheet("#sTheme", true); }
 
 // ── 11-28 usability: invite examples, home-screen tip ──
 const EXAMPLES = LANG === "en"
@@ -331,6 +376,7 @@ async function loadList() {
   if (ST.tab === "rooms") { const q = el("div", "note"); const b = el("button", "pill", "방 만들기"); b.onclick = openRoomSheet; q.append(b); m.append(q); }
   if (ST.push) { const q = el("div", "note"); const b = el("button", "bell", ST.pushOn ? "🔔 폰 알림 켜짐" : "🔔 폰 알림 켜기"); b.onclick = enablePush; q.append(b); m.append(q); }
   m.append(el("div", "note", "처음이면 비서와 먼저 이야기해 보세요. 결제·게시·제출은 직원이 하지 않고 직접 눌러요."));
+  { const q = el("div", "note"); const b = el("button", "ghost", "🎨 테마 · 내 메신저처럼 꾸미기"); b.type = "button"; b.onclick = openTheme; q.append(b); m.append(q); }
   if (ST.qr) { const q = el("div", "note"); const b = el("button", "ghost", "📱 폰에서 열기 · Open on phone"); b.onclick = () => { view("/api/qr", "폰 카메라로 찍어 주세요 · Scan with your phone", "img", null);
     const g = el("div", "note"); g.append(el("div", null, LANG === "en" ? "First, install Tailscale on your phone and sign in with the same account as this Mac:" : "먼저 폰에 Tailscale 앱을 깔고 이 맥과 같은 계정으로 로그인해 주세요:"));
     const a = el("a", null, "tailscale.com/download"); a.href = "https://tailscale.com/download"; a.target = "_blank"; a.rel = "noopener noreferrer"; g.append(a);

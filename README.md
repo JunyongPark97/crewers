@@ -17,6 +17,12 @@ To use it from your phone as well, install Tailscale (free for personal use) on 
 
 <p align="center"><img src="docs/demo.gif" alt="demo" width="300"></p>
 
+## Make it look like your messenger
+
+Pick a theme from **🎨 Theme**: KakaoTalk, WhatsApp, Discord, Slack or LINE style, or the default. Then change the button colour, your bubble colour and the background, or just ask your secretary ("make it dark").
+
+<p align="center"><img src="docs/themes.png" alt="KakaoTalk, WhatsApp, Discord, Slack and LINE style themes" width="900"></p>
+
 ## Your first 5 minutes
 
 1. Paste the command above into Terminal. If Claude Code isn't installed, it offers to install it for you.
@@ -56,4 +62,4 @@ It creates `~/crewers` and writes the sandbox and deny settings. It signs the ag
 
 [Phone access](docs/remote-access.md) · [Security model](docs/security.md) · [Push](docs/push.md) · [Third-party licenses](docs/third-party.md)
 
-Not affiliated with Anthropic. MIT license.
+Not affiliated with Anthropic, Kakao, Meta (WhatsApp), Discord, Slack (Salesforce) or LINE. The themes only borrow colours and bubble shapes; no logos or icons are included. Names belong to their owners. MIT license.

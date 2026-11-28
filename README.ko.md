@@ -17,6 +17,12 @@ curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/instal
 
 <p align="center"><img src="docs/demo.gif" alt="시연" width="300"></p>
 
+## 내 메신저처럼 꾸미기
+
+**🎨 테마**에서 카카오톡·왓츠앱·디스코드·슬랙·라인 스타일이나 기본 테마를 골라요. 버튼 색, 내 말풍선 색, 배경도 바꿀 수 있고, 비서에게 "어둡게 해 줘"라고 해도 돼요.
+
+<p align="center"><img src="docs/themes.png" alt="카카오톡·왓츠앱·디스코드·슬랙·라인 스타일 테마" width="900"></p>
+
 ## 처음 5분
 
 1. 위 명령을 터미널에 붙여 넣어요. Claude Code가 없으면 대신 설치할지 물어요.
@@ -56,4 +62,4 @@ curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/instal
 
 [폰 접속](docs/remote-access.md) · [보안 구조](docs/security.md) · [알림](docs/push.md) · [다른 회사 도구](docs/third-party.md)
 
-Anthropic과는 관계없는 프로젝트예요. MIT 라이선스예요.
+Anthropic, 카카오, 메타(왓츠앱), 디스코드, 슬랙(세일즈포스), 라인과 관계없는 프로젝트예요. 테마는 색과 말풍선 모양만 비슷하게 만들었고 로고·아이콘은 넣지 않았어요. 각 이름은 그 회사 것이에요. MIT 라이선스예요.
