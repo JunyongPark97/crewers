@@ -221,8 +221,12 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
         guard local(msg.frameInfo.request.url), msg.frameInfo.isMainFrame,
               let d = msg.body as? [String: Any], d["type"] as? String == "notify" else { return }
         let n = UNMutableNotificationContent()
-        n.title = String((d["title"] as? String ?? "crewers").prefix(60))
-        n.body = String((d["body"] as? String ?? "").prefix(120))
+        if UserDefaults.standard.bool(forKey: "hideNotifyText") {   // like KakaoTalk: no sender, no text in Notification Center
+            n.title = "crewers"; n.body = L("New message", "새 메시지가 있어요")
+        } else {
+            n.title = String((d["title"] as? String ?? "crewers").prefix(60))
+            n.body = String((d["body"] as? String ?? "").prefix(120))
+        }
         n.sound = .default
         if let r = d["room"] as? String, r.count <= 80 { n.userInfo = ["room": r] }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: n, trigger: nil))
@@ -514,6 +518,7 @@ struct CrewersApp: App {
         }
     }
     @Environment(\.openWindow) var openWindow
+    @AppStorage("hideNotifyText") var hideNotifyText = false
     var body: some Scene {
         WindowGroup("crewers", id: "main") { MainView().environmentObject(m) }
             .defaultSize(width: 1100, height: 760)
@@ -523,6 +528,9 @@ struct CrewersApp: App {
                 }
                 CommandGroup(after: .windowArrangement) {
                     Button(L("Use on your phone…", "폰에서도 쓰기…")) { openWindow(id: "phone") }
+                }
+                CommandGroup(after: .appSettings) {
+                    Toggle(L("Hide message text in notifications", "알림에 내용 숨기기"), isOn: $hideNotifyText)
                 }
             }
         Window(L("Use it on your phone", "폰에서도 쓰기"), id: "phone") { PhoneView().environmentObject(m) }
@@ -534,6 +542,7 @@ struct CrewersApp: App {
             Button(L("Start", "켜기")) { m.start() }.disabled(!m.installed)
             Button(L("Stop", "끄기")) { m.stop() }.disabled(!m.installed)
             Toggle(L("Open at login", "로그인할 때 열기"), isOn: Binding(get: { m.openAtLogin }, set: { m.setOpenAtLogin($0) }))
+            Toggle(L("Hide message text in notifications", "알림에 내용 숨기기"), isOn: $hideNotifyText)
             Divider()
             Button(L("Quit", "종료")) { NSApp.terminate(nil) }.keyboardShortcut("q")
         }
