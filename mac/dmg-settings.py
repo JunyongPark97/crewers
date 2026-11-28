@@ -1,7 +1,7 @@
 # dmgbuild settings: a fixed window with the app on the left, an Applications shortcut on the right,
 # and a background picture that says "drag it over" (mac/dmg-bg.tiff holds 1x + Retina).
 import os
-app = defines.get("app", "dist/crewers.app")  # noqa: F821 (dmgbuild passes `defines`)
+app = defines.get("app", "dist/Crewers.app")  # noqa: F821 (dmgbuild passes `defines`)
 format = "UDZO"
 files = [app]
 symlinks = {"Applications": "/Applications"}

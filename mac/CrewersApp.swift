@@ -116,7 +116,7 @@ final class Model: ObservableObject {
     /// After installing a new app, copy its server and page into ~/crewers and restart the server (keeps staff, chats, phone settings).
     func updateIfNeeded() {
         guard needsUpdate else { return }
-        step(L("Updating crewers…", "crewers 새 버전으로 바꾸는 중…")) {
+        step(L("Updating Crewers…", "Crewers 새 버전으로 바꾸는 중…")) {
             let rc = await self.run("/bin/bash", [RES + "/install.sh"], env: ["CREWERS_UPDATE_ONLY": "1", "CREWERS_SKIP_LOGIN": "1", "CREWERS_NO_OPEN": "1", "CREWERS_HOME": CK])
             if rc == 0 {
                 self.stampVersion()
@@ -160,7 +160,8 @@ final class Model: ObservableObject {
             do { try data.write(to: dmg) } catch { return fail("\(error.localizedDescription)") }
             self.updating = L("Checking…", "확인하는 중…")
             guard await self.run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt.path, dmg.path]) == 0 else { return fail(L("Could not open the update.", "새 버전을 열지 못했어요.")) }
-            let src = mnt.appendingPathComponent("crewers.app").path
+            let appName = ((try? fm.contentsOfDirectory(atPath: mnt.path)) ?? []).first { $0.lowercased() == "crewers.app" } ?? "crewers.app"
+            let src = mnt.appendingPathComponent(appName).path
             let signed = await self.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", src]) == 0
             let gk = await self.run("/usr/sbin/spctl", ["-a", "-t", "exec", src]) == 0
             let srcTeam = await self.teamID(src), myTeam = await self.teamID(Bundle.main.bundlePath)
@@ -168,7 +169,7 @@ final class Model: ObservableObject {
             var copied = false
             if signed && gk && sameTeam { copied = await self.run("/usr/bin/ditto", [src, newApp.path]) == 0 }
             await self.run("/usr/bin/hdiutil", ["detach", "-quiet", mnt.path])
-            guard signed && gk && sameTeam else { return fail(L("The update is not signed by crewers — not installed.", "crewers가 서명한 새 버전이 아니에요 — 설치하지 않았어요.")) }
+            guard signed && gk && sameTeam else { return fail(L("The update is not signed by Crewers — not installed.", "Crewers가 서명한 새 버전이 아니에요 — 설치하지 않았어요.")) }
             guard copied else { return fail(L("Could not copy the update.", "새 버전을 복사하지 못했어요.")) }
             // check the copy again (it is what we install)
             let copyOK = await self.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", newApp.path]) == 0
@@ -190,7 +191,7 @@ final class Model: ObservableObject {
             self.updating = L("Restarting…", "다시 켜는 중…")
             let cfg = NSWorkspace.OpenConfiguration(); cfg.createsNewApplicationInstance = true
             do { _ = try await NSWorkspace.shared.openApplication(at: dest, configuration: cfg) }
-            catch { return fail(L("Installed. Please open crewers again.", "설치했어요. crewers를 다시 열어 주세요.")) }
+            catch { return fail(L("Installed. Please open Crewers again.", "설치했어요. Crewers를 다시 열어 주세요.")) }
             NSApp.terminate(nil)
         }
     }
@@ -343,9 +344,9 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
               let d = msg.body as? [String: Any], d["type"] as? String == "notify" else { return }
         let n = UNMutableNotificationContent()
         if UserDefaults.standard.bool(forKey: "hideNotifyText") {   // like KakaoTalk: no sender, no text in Notification Center
-            n.title = "crewers"; n.body = L("New message", "새 메시지가 있어요")
+            n.title = "Crewers"; n.body = L("New message", "새 메시지가 있어요")
         } else {
-            n.title = String((d["title"] as? String ?? "crewers").prefix(60))
+            n.title = String((d["title"] as? String ?? "Crewers").prefix(60))
             n.body = String((d["body"] as? String ?? "").prefix(120))
         }
         n.sound = .default
@@ -370,7 +371,7 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
             if let u = await link() { view?.load(URLRequest(url: u)); return }
             tries += 1
             view?.loadHTMLString("<body style='font:14px -apple-system;color:#888;display:grid;place-items:center;height:90vh'>"
-                + L("Starting crewers…", "crewers 켜는 중…") + "</body>", baseURL: nil)
+                + L("Starting Crewers…", "Crewers 켜는 중…") + "</body>", baseURL: nil)
             if tries < 15 { try? await Task.sleep(nanoseconds: 2_000_000_000); load() }
         }
     }
@@ -424,7 +425,7 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
         let v = WKWebView(frame: NSRect(x: 0, y: 0, width: 900, height: 700), configuration: c)
         v.navigationDelegate = self; v.uiDelegate = self
         let win = NSWindow(contentRect: v.frame, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        win.contentView = v; win.isReleasedWhenClosed = false; win.title = "crewers"; win.center(); win.makeKeyAndOrderFront(nil)
+        win.contentView = v; win.isReleasedWhenClosed = false; win.title = "Crewers"; win.center(); win.makeKeyAndOrderFront(nil)
         popups.removeAll { !$0.isVisible }; popups.append(win)
         return v
     }
@@ -509,7 +510,7 @@ struct SetupView: View {
     @EnvironmentObject var m: Model
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("crewers").font(.system(size: 26, weight: .bold))
+            Text("Crewers").font(.system(size: 26, weight: .bold))
             Text(L("Chat with your AI agents in a messenger-style app.", "메신저 같은 화면으로 AI 에이전트와 대화해요."))
                 .font(.system(size: 13)).foregroundColor(.secondary)
             StepRow(n: 1, title: "Claude Code", detail: m.hasClaude ? L("Found on this Mac.", "이 맥에 있어요.") : L("Needed to run your agents.", "에이전트를 돌리는 데 필요해요."),
@@ -537,7 +538,7 @@ struct MainView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if m.updateBuild > 0 {
                 HStack {
-                    Text(m.updating.isEmpty ? L("A new version of crewers is ready.", "crewers 새 버전이 있어요.") : m.updating).font(.callout)
+                    Text(m.updating.isEmpty ? L("A new version of Crewers is ready.", "Crewers 새 버전이 있어요.") : m.updating).font(.callout)
                     Spacer()
                     Button(L("Update", "업데이트")) { m.applyUpdate() }.buttonStyle(.borderedProminent).disabled(!m.updating.isEmpty)
                 }
@@ -588,7 +589,7 @@ struct PhoneView: View {
                 QRBox(text: "https://tailscale.com/download/android", caption: "Android")
             }.frame(maxWidth: .infinity)
             StepRow(n: 3, title: L("Turn on phone access", "폰 접속 켜기"),
-                    detail: L("Gives crewers a private https address on your Tailscale network.", "Tailscale 안에서만 열리는 https 주소를 만들어요."),
+                    detail: L("Gives Crewers a private https address on your Tailscale network.", "Tailscale 안에서만 열리는 https 주소를 만들어요."),
                     done: m.phoneOn, button: L("Turn on", "켜기"), action: m.phone, enabled: m.busy.isEmpty && m.ready && m.hasTailscale)
             if m.phoneOn {
                 StepRow(n: 4, title: L("Open it on the phone", "폰에서 열기"),
@@ -747,7 +748,7 @@ struct CrewersApp: App {
     @Environment(\.openWindow) var openWindow
     @AppStorage("hideNotifyText") var hideNotifyText = false
     var body: some Scene {
-        Window("crewers", id: "main") { MainView().environmentObject(m) }
+        Window("Crewers", id: "main") { MainView().environmentObject(m) }
             .defaultSize(width: 1100, height: 760)
             .commands {
                 CommandGroup(after: .toolbar) {
@@ -764,8 +765,8 @@ struct CrewersApp: App {
         Window(L("Use it on your phone", "폰에서도 쓰기"), id: "phone") { PhoneView().environmentObject(m) }
             .windowResizability(.contentSize)
         MenuBarExtra {
-            Button(L("Open crewers", "crewers 열기")) { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
-            if m.updateBuild > 0 { Button(L("Update crewers", "crewers 업데이트")) { m.applyUpdate() }.disabled(!m.updating.isEmpty) }
+            Button(L("Open Crewers", "Crewers 열기")) { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+            if m.updateBuild > 0 { Button(L("Update Crewers", "Crewers 업데이트")) { m.applyUpdate() }.disabled(!m.updating.isEmpty) }
             Button(L("Use on your phone…", "폰에서도 쓰기…")) { openWindow(id: "phone"); NSApp.activate(ignoringOtherApps: true) }.disabled(!m.ready)
             SettingsLink { Text(L("Settings…", "설정…")) }
             Divider()

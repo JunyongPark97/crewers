@@ -3,7 +3,7 @@
 # The app has a Dock icon and its own chat window (WKWebView on 127.0.0.1), plus the menu bar item.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ROOT="$PWD"; OUT="$ROOT/dist"; APP="$OUT/crewers.app"
+ROOT="$PWD"; OUT="$ROOT/dist"; APP="$OUT/Crewers.app"   # shown name; the dmg file stays crewers.dmg (download/update URLs)
 VER="$(git describe --tags --always 2>/dev/null || echo dev)"
 BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 0)"   # a number that only goes up — the app compares it for updates
 UPD="${CREWERS_UPDATE_URL:-}"                                  # optional https address with latest.json + crewers.dmg; empty = no update check
@@ -31,8 +31,8 @@ cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>crewers</string>
-  <key>CFBundleDisplayName</key><string>crewers</string>
+  <key>CFBundleName</key><string>Crewers</string>
+  <key>CFBundleDisplayName</key><string>Crewers</string>
   <key>CFBundleIdentifier</key><string>io.crewers.app</string>
   <key>CFBundleExecutable</key><string>crewers</string>
   <key>CFBundleIconFile</key><string>crewers</string>
@@ -57,10 +57,10 @@ fi
 # layout and a "drag it over" background; without it, a plain window.
 DMGB="${DMGBUILD:-$(command -v dmgbuild || true)}"
 if [ -n "$DMGB" ]; then
-  "$DMGB" -s mac/dmg-settings.py -D app="$APP" crewers "$OUT/crewers.dmg" >/dev/null
+  "$DMGB" -s mac/dmg-settings.py -D app="$APP" Crewers "$OUT/crewers.dmg" >/dev/null
 else
   mkdir -p "$OUT/dmg"; cp -R "$APP" "$OUT/dmg/"; ln -s /Applications "$OUT/dmg/Applications"
-  hdiutil create -quiet -volname crewers -srcfolder "$OUT/dmg" -ov -format UDZO "$OUT/crewers.dmg"; rm -rf "$OUT/dmg"
+  hdiutil create -quiet -volname Crewers -srcfolder "$OUT/dmg" -ov -format UDZO "$OUT/crewers.dmg"; rm -rf "$OUT/dmg"
 fi
 
 # notarize (Apple check) when a notarytool keychain profile is given: app inside dmg is already signed;

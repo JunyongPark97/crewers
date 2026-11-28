@@ -1,7 +1,7 @@
 #!/bin/bash
 # NOT PUBLISHED YET — only after the dmg is Developer ID signed + notarized (뚜까 11-28). Until then the README keeps git clone / install.sh.
 # One line (pinned):  curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/<TAG>/mac/get.sh | bash
-# Downloads crewers.dmg from that exact release, checks its sha256, copies crewers.app to /Applications and opens it.
+# Downloads crewers.dmg from that exact release, checks its sha256, copies Crewers.app to /Applications and opens it.
 set -euo pipefail
 TAG=""      # filled at release time, e.g. v1.1.0
 SHA256=""   # sha256 of that release's crewers.dmg, filled at release time
@@ -14,7 +14,7 @@ GOT="$(shasum -a 256 "$T/crewers.dmg" | cut -d' ' -f1)"
 [ "$GOT" = "$SHA256" ] || { echo "crewers: checksum mismatch ($GOT) — not installing"; exit 1; }
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$T/mnt" "$T/crewers.dmg"
 DEST="/Applications"; [ -w "$DEST" ] || DEST="$HOME/Applications"; mkdir -p "$DEST"
-if [ -d "$DEST/crewers.app" ]; then osascript -e 'quit app "crewers"' 2>/dev/null || true; rm -rf "$DEST/crewers.app"; fi
-cp -R "$T/mnt/crewers.app" "$DEST/"
-echo "crewers: installed $DEST/crewers.app — opening it"
-open "$DEST/crewers.app"
+if [ -d "$DEST/Crewers.app" ]; then osascript -e 'quit app "Crewers"' 2>/dev/null || true; rm -rf "$DEST/Crewers.app"; fi
+cp -R "$T/mnt/Crewers.app" "$DEST/"
+echo "crewers: installed $DEST/Crewers.app — opening it"
+open "$DEST/Crewers.app"

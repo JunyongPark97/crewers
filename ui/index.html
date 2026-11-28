@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#fbf6ef">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="crewers">
+<meta name="apple-mobile-web-app-title" content="Crewers">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="icon" href="/icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -592,7 +592,7 @@ function skinFooter() {
 }
 
 // ── themes ──
-const THEMES = [["crewers", "crewers", "#fbf6ef", "#ffe27a"], ["kakao", "KakaoTalk-style", "#abc1d1", "#fee500"], ["whatsapp", "WhatsApp-style", "#f5efe7", "#d0fecf"],
+const THEMES = [["crewers", "Crewers", "#fbf6ef", "#ffe27a"], ["kakao", "KakaoTalk-style", "#abc1d1", "#fee500"], ["whatsapp", "WhatsApp-style", "#f5efe7", "#d0fecf"],
   ["discord", "Discord-style", "#1a1a1e", "#5865f2"], ["slack", "Slack-style", "#ffffff", "#007a5a"], ["line", "LINE-style", "#8cabd8", "#79e278"], ["telegram", "Telegram-style", "#a8c59a", "#e1ffc7"]];
 async function saveTheme(p) { try { ST.ui = Object.assign(ST.ui, await post("/api/ui/theme", p)); } catch (e) { toast("못 바꿨어요"); return; } await loadUI(); drawTheme(); }
 function drawTheme() {
@@ -634,7 +634,7 @@ function homeTip() {
   if (standalone || !phone || LS.get("hsTip") === "x") return null;
   const ios = /iPhone|iPad/i.test(navigator.userAgent);
   const t = ios ? (LANG === "en" ? "Tip: tap Share → Add to Home Screen to open it like an app." : "공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 열려요.")
-    : INSTALL ? (LANG === "en" ? "Install crewers to open it like an app." : "crewers를 설치하면 앱처럼 열려요.")
+    : INSTALL ? (LANG === "en" ? "Install Crewers to open it like an app." : "Crewers를 설치하면 앱처럼 열려요.")
     : (LANG === "en" ? "Tip: tap ⋮ → Add to Home screen to open it like an app." : "⋮ → '홈 화면에 추가'를 누르면 앱처럼 열려요.");
   const d = el("div", "hs"); d.append(el("span", null, "📲 " + t));
   if (!ios && INSTALL) {
@@ -750,7 +750,7 @@ function notifyBase() {
 async function notifyCheck() {
   const mac = MAC(); if (!mac || !document.hidden) return;
   let staff, rooms; try { staff = (await api("/api/staff")).staff || []; rooms = (await api("/api/rooms")).rooms || []; } catch (e) { return; }
-  const send = (k, title, body, lt) => { if (!(lt > (NB[k] || 0))) return; NB[k] = lt; try { mac.postMessage({ type: "notify", title: String(title || "crewers").slice(0, 60), body: String(body || "").slice(0, 80), room: k }); } catch (e) {} };
+  const send = (k, title, body, lt) => { if (!(lt > (NB[k] || 0))) return; NB[k] = lt; try { mac.postMessage({ type: "notify", title: String(title || "Crewers").slice(0, 60), body: String(body || "").slice(0, 80), room: k }); } catch (e) {} };
   for (const s of staff) if (s.lk === "them" && (s.id in NB)) send(s.id, s.name, s.last, s.lt); else if (!(s.id in NB)) NB[s.id] = s.lt || 0;
   for (const r of rooms) { const k = "room:" + r.id; if (!(k in NB)) { NB[k] = r.lt || 0; continue; } if (r.lwho && r.lwho !== "me") send(k, r.lwho, r.last, r.lt); else NB[k] = Math.max(NB[k], r.lt || 0); }
 }

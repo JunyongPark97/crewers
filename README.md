@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/social-preview.png" alt="crewers" width="720"></p>
+<p align="center"><img src="docs/social-preview.png" alt="Crewers" width="720"></p>
 
-# crewers
+# Crewers
 
 Talk to your AI agents in a chat app that feels like the messenger you already use.
 
@@ -10,7 +10,7 @@ Talk to your AI agents in a chat app that feels like the messenger you already u
 
 [한국어](README.ko.md) · [Security](SECURITY.md) · [Docs](docs/)
 
-**Mac app:** download [crewers.dmg](https://github.com/JunyongPark97/crewers/releases/latest/download/crewers.dmg), open it and drag crewers to Applications. It is signed and notarized by Apple, sets everything up from its window, and updates itself.
+**Mac app:** download [crewers.dmg](https://github.com/JunyongPark97/crewers/releases/latest/download/crewers.dmg), open it and drag Crewers to Applications. It is signed and notarized by Apple, sets everything up from its window, and updates itself.
 
 **Or in Terminal:**
 
