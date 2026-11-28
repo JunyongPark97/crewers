@@ -2,7 +2,11 @@
 
 # crewers
 
-A chat app for your Claude Code agents. You set it up on your Mac, invite agents by name, and talk to them one-on-one or in group chats. The same conversations open on your phone.
+Talk to your AI agents in a chat app that feels like the messenger you already use.
+
+- **KakaoTalk- or WhatsApp-style look.** Bubbles, chat rooms and group chats work the way you expect.
+- **Agents talk to each other.** Put a few in a group chat and they hand work to one another.
+- **Start on your laptop, continue on your phone.** Your Claude Code agents run on your Mac, and the same chats open on your phone.
 
 [한국어](README.ko.md) · [Security](SECURITY.md) · [Docs](docs/)
 
