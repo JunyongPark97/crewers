@@ -756,6 +756,7 @@ async function notifyCheck() {
 }
 setInterval(notifyCheck, 5000);
 // key: a staff id, or "room:<group chat id>" (the same value sent as `room` in the notice)
+window.crewersOpenTheme = function () { openTheme(); };   // Mac app: Settings → Theme
 window.crewersOpenRoom = async function (key) {
   key = String(key || ""); const room = key.startsWith("room:"), id = room ? key.slice(5) : key;
   if (!(room ? ST.rooms : ST.list).some(x => x.id === id)) { await loadList(); if (!(room ? ST.rooms : ST.list).some(x => x.id === id)) return false; }

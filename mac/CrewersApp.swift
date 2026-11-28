@@ -21,6 +21,7 @@ let TS_APP = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 extension Notification.Name {
     static let crewersReload = Notification.Name("crewersReload")
     static let crewersOpenRoom = Notification.Name("crewersOpenRoom")
+    static let crewersOpenTheme = Notification.Name("crewersOpenTheme")
 }
 
 /// Mac notifications: shown even while the app is in front only if the window is hidden (the page decides);
@@ -85,6 +86,8 @@ final class Model: ObservableObject {
     @Published var updateBuild = 0          // newer build offered by the update address (0 = none)
     @Published var updating = ""
     @Published var signedIn = false
+    @Published var account = ""             // the crew's Claude sign-in (email), shown only in Settings on this Mac
+    @Published var plan = ""
     @Published var phoneOn = false
     @Published var hasTailscale = false
     @Published var host = ""     // private https host on the Tailscale network, when phone access is on
@@ -200,7 +203,10 @@ final class Model: ObservableObject {
             var out = ""
             await run(which("claude")!, ["auth", "status"], env: ["CLAUDE_CONFIG_DIR": CK + "/.claude-home"]) { out += $0 }
             signedIn = out.range(of: #""loggedIn":\s*true"#, options: .regularExpression) != nil
-        } else { signedIn = false }
+            let j = (try? JSONSerialization.jsonObject(with: Data(out.utf8))) as? [String: Any]
+            account = signedIn ? (j?["email"] as? String ?? "") : ""
+            plan = signedIn ? (j?["subscriptionType"] as? String ?? "") : ""
+        } else { signedIn = false; account = ""; plan = "" }
         checked = true
         if busy.isEmpty && needsUpdate { updateIfNeeded() }
     }
@@ -240,6 +246,19 @@ final class Model: ObservableObject {
     func phone() {
         step(L("Turning on phone access…", "폰 접속 켜는 중…")) {
             if await self.installer(phone: true) != 0 { self.say(L("Phone setup failed — is Tailscale signed in?", "폰 접속 실패 — Tailscale에 로그인돼 있나요?")) }
+        }
+    }
+
+    /// Settings → Account: sign the crew out, then (switch) sign in again in the browser with another Claude account.
+    func switchAccount(signInAgain: Bool) {
+        step(signInAgain ? L("Switching account…", "계정 바꾸는 중…") : L("Signing out…", "로그아웃 중…")) {
+            guard let cl = which("claude") else { return }
+            let env = ["CLAUDE_CONFIG_DIR": CK + "/.claude-home"]
+            await self.run(cl, ["auth", "logout"], env: env)
+            if signInAgain {
+                self.say(L("Your browser opens. Sign in with the account the crew should use.", "브라우저가 열려요. 직원들이 쓸 계정으로 로그인해 주세요."))
+                await self.run(cl, ["auth", "login"], env: env)
+            }
         }
     }
 
@@ -295,6 +314,9 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
         super.init()
         NotificationCenter.default.addObserver(forName: .crewersReload, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.load() }
+        }
+        NotificationCenter.default.addObserver(forName: .crewersOpenTheme, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.view?.evaluateJavaScript("window.crewersOpenTheme && window.crewersOpenTheme()") }
         }
         NotificationCenter.default.addObserver(forName: .crewersOpenRoom, object: nil, queue: .main) { [weak self] n in
             guard let id = n.object as? String else { return }
@@ -569,6 +591,80 @@ struct PhoneView: View {
     }
 }
 
+// MARK: - settings (⌘,)
+
+struct SettingsView: View {
+    @EnvironmentObject var m: Model
+    @Environment(\.openWindow) var openWindow
+    @AppStorage("hideNotifyText") var hideNotifyText = false
+    @State private var ask: Bool? = nil     // true = switch, false = sign out (asks first: the crew stops mid-work)
+    var body: some View {
+        TabView {
+            Form {
+                Section(L("Look", "화면")) {
+                    LabeledContent(L("Theme", "테마")) {
+                        Button(L("Change theme…", "테마 바꾸기…")) {
+                            openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true)
+                            NotificationCenter.default.post(name: .crewersOpenTheme, object: nil)
+                        }.disabled(!m.ready)
+                    }
+                    Text(L("KakaoTalk, WhatsApp, Discord, Slack, LINE or Telegram style, colours and background.",
+                           "카카오톡·왓츠앱·디스코드·슬랙·라인·텔레그램 스타일, 색, 배경을 골라요.")).font(.caption).foregroundColor(.secondary)
+                }
+                Section(L("App", "앱")) {
+                    Toggle(L("Open at login", "로그인할 때 열기"), isOn: Binding(get: { m.openAtLogin }, set: { m.setOpenAtLogin($0) }))
+                    Toggle(L("Hide message text in notifications", "알림에 내용 숨기기"), isOn: $hideNotifyText)
+                    LabeledContent(L("Version", "판")) {
+                        HStack {
+                            Text(m.appVersion).monospacedDigit()
+                            if m.updateBuild > 0 { Button(L("Update", "업데이트")) { m.applyUpdate() }.disabled(!m.updating.isEmpty) }
+                            else if !m.updateURL.isEmpty { Button(L("Check now", "지금 확인")) { Task { await m.checkUpdate() } } }
+                        }
+                    }
+                    if !m.updating.isEmpty { Text(m.updating).font(.caption).foregroundColor(.secondary) }
+                }
+            }
+            .formStyle(.grouped)
+            .tabItem { Label(L("General", "일반"), systemImage: "gearshape") }
+
+            Form {
+                Section(L("Claude account for your crew", "직원들이 쓰는 Claude 계정")) {
+                    LabeledContent(L("Signed in as", "로그인한 계정")) {
+                        Text(m.signedIn ? (m.account.isEmpty ? L("Signed in", "로그인됨") : m.account) : L("Not signed in", "로그인 안 됨"))
+                            .foregroundColor(m.signedIn ? .primary : .secondary).textSelection(.enabled)
+                    }
+                    if !m.plan.isEmpty { LabeledContent(L("Plan", "요금제")) { Text(m.plan) } }
+                    Text(L("This sign-in is only for the agents and is kept apart from your usual Claude settings.",
+                           "이 로그인은 AI 직원 전용이에요. 평소 쓰는 Claude 설정과 따로예요.")).font(.caption).foregroundColor(.secondary)
+                    HStack {
+                        if m.signedIn {
+                            Button(L("Switch account…", "다른 계정으로 바꾸기…")) { ask = true }
+                            Button(L("Sign out", "로그아웃")) { ask = false }
+                        } else {
+                            Button(L("Sign in…", "로그인…")) { m.signIn() }.disabled(!m.hasClaude)
+                        }
+                    }.disabled(!m.busy.isEmpty)
+                    if !m.busy.isEmpty { HStack { ProgressView().controlSize(.small); Text(m.busy).font(.caption).foregroundColor(.secondary) } }
+                }
+            }
+            .formStyle(.grouped)
+            .tabItem { Label(L("Account", "계정"), systemImage: "person.crop.circle") }
+            .confirmationDialog(ask == true ? L("Switch the crew's Claude account?", "직원들의 Claude 계정을 바꿀까요?") : L("Sign the crew out of Claude?", "직원들을 Claude에서 로그아웃할까요?"),
+                                isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } })) {
+                Button(ask == true ? L("Switch", "바꾸기") : L("Sign out", "로그아웃"), role: .destructive) { if let a = ask { m.switchAccount(signInAgain: a) }; ask = nil }
+                Button(L("Cancel", "취소"), role: .cancel) { ask = nil }
+            } message: {
+                Text(L("Any work your staff are doing stops right away.", "직원들이 하던 일이 바로 멈춰요."))
+            }
+
+            ScrollView { PhoneView() }
+                .tabItem { Label(L("Phone", "폰"), systemImage: "iphone") }
+        }
+        .frame(width: 560, height: 620)
+        .task { await m.refresh() }
+    }
+}
+
 // MARK: - app
 
 /// Menu bar symbol: MenuBarIcon.png inside the app (black template image, follows light/dark menu bar). Falls back to a system symbol in dev runs.
@@ -641,12 +737,14 @@ struct CrewersApp: App {
                     Toggle(L("Hide message text in notifications", "알림에 내용 숨기기"), isOn: $hideNotifyText)
                 }
             }
+        Settings { SettingsView().environmentObject(m) }
         Window(L("Use it on your phone", "폰에서도 쓰기"), id: "phone") { PhoneView().environmentObject(m) }
             .windowResizability(.contentSize)
         MenuBarExtra {
             Button(L("Open crewers", "crewers 열기")) { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
             if m.updateBuild > 0 { Button(L("Update crewers", "crewers 업데이트")) { m.applyUpdate() }.disabled(!m.updating.isEmpty) }
             Button(L("Use on your phone…", "폰에서도 쓰기…")) { openWindow(id: "phone"); NSApp.activate(ignoringOtherApps: true) }.disabled(!m.ready)
+            SettingsLink { Text(L("Settings…", "설정…")) }
             Divider()
             Button(L("Start", "켜기")) { m.start() }.disabled(!m.installed)
             Button(L("Stop", "끄기")) { m.stop() }.disabled(!m.installed)
