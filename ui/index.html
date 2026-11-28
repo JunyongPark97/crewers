@@ -319,6 +319,13 @@ body.T-discord .log{gap:0;padding:6px 16px 12px}
 body.T-discord .msg{grid-template-columns:40px minmax(0,1fr)}
 body.T-discord .msg .mav{width:40px;height:40px;border-radius:50%;background:#2b2b31;font-size:22px}
 body.T-discord .msg.first{margin-top:18px}body.T-discord .msg:not(.first){margin-top:2px}
+/* my messages on the right in Slack/Discord style too (D-85) */
+body.T-slack .msg.me,body.T-discord .msg.me{grid-template-columns:minmax(0,1fr);justify-items:end}
+body.T-slack .msg.me>*:not(.mav),body.T-discord .msg.me>*:not(.mav){grid-column:1}
+body.T-slack .msg.me .mav,body.T-discord .msg.me .mav{display:none}
+body.T-slack .msg.me .b,body.T-discord .msg.me .b{padding:7px 11px!important;border-radius:12px!important;max-width:min(560px,85%);color:var(--ink)}
+body.T-slack .msg.me .b{background:#e8f5fa!important}
+body.T-discord .msg.me .b{background:#383a40!important}
 body.T-discord .rh{gap:5px}body.T-discord .rn{font-size:16px;font-weight:600;line-height:20px;color:#f2f3f5}body.T-discord .rt{font-size:12px;color:#96979e}
 body.T-discord .b{font-size:16px!important;line-height:20px;color:#efeff1;background:none!important}
 body.T-discord .log{overflow:clip}
