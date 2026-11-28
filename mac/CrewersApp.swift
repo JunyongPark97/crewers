@@ -174,15 +174,23 @@ final class Model: ObservableObject {
             let copyOK = await self.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", newApp.path]) == 0
             let copyTeam = await self.teamID(newApp.path)
             guard copyOK && copyTeam == myTeam else { return fail(L("The copied update failed the check — not installed.", "복사한 새 버전이 검사를 통과하지 못했어요 — 설치하지 않았어요.")) }
-            // swap after we quit: fixed script, paths only as arguments
-            let sh = "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; " +
-                     "if /bin/mv \"$3\" \"$4/old.app\" && /usr/bin/ditto \"$2\" \"$3\"; then /usr/bin/open \"$3\"; " +
-                     "else /bin/rm -rf \"$3\"; /bin/mv \"$4/old.app\" \"$3\"; /usr/bin/open \"$3\"; fi"
-            let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash")
-            p.arguments = ["-c", sh, "crewers-update", String(ProcessInfo.processInfo.processIdentifier), newApp.path, Bundle.main.bundlePath, dir.path]
-            p.standardInput = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
-            do { try p.run() } catch { return fail("\(error.localizedDescription)") }
+            // swap now, in this process (a helper left behind after we quit can be stopped by macOS together with the app):
+            // a running app's bundle can be moved; then open the new copy as a new instance and quit this one.
+            self.updating = L("Installing…", "설치하는 중…")
+            let dest = URL(fileURLWithPath: Bundle.main.bundlePath), old = dir.appendingPathComponent("old.app")
+            do { try fm.moveItem(at: dest, to: old) } catch { return fail(L("Could not replace the app: ", "앱을 바꾸지 못했어요: ") + error.localizedDescription) }
+            if await self.run("/usr/bin/ditto", [newApp.path, dest.path]) != 0 {
+                try? fm.removeItem(at: dest)
+                if (try? fm.moveItem(at: old, to: dest)) == nil {
+                    return fail(L("Could not install the update or put the old app back. Download crewers.dmg again and install it.",
+                                  "새 버전을 넣지 못했고 원래 앱도 되돌리지 못했어요. crewers.dmg를 다시 받아 설치해 주세요."))
+                }
+                return fail(L("Could not install the update — kept the current version.", "새 버전을 넣지 못했어요 — 지금 버전을 그대로 둬요."))
+            }
             self.updating = L("Restarting…", "다시 켜는 중…")
+            let cfg = NSWorkspace.OpenConfiguration(); cfg.createsNewApplicationInstance = true
+            do { _ = try await NSWorkspace.shared.openApplication(at: dest, configuration: cfg) }
+            catch { return fail(L("Installed. Please open crewers again.", "설치했어요. crewers를 다시 열어 주세요.")) }
             NSApp.terminate(nil)
         }
     }
