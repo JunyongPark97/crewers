@@ -110,6 +110,40 @@ body.T-line{--bg:#8cabd8;--card:#fff;--ink:#000;--sub:#33496b;--line:#7d9bc6;--m
 body.T-line .b{border-radius:18px;border:0!important}
 .sw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.sw button{border:2px solid var(--line);border-radius:12px;padding:8px 4px;background:var(--card);font-size:13px}.sw button.on{border-color:var(--acc)}
 .sw i{display:block;height:26px;border-radius:8px;margin-bottom:4px}.cl{display:flex;gap:10px;align-items:center;margin:6px 0}.cl label{flex:1;margin:0}.cl input{width:48px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px}
+
+/* ── skin details (11-28): layout pieces that only some themes show ── */
+.inp{flex:1;display:flex;align-items:flex-end;min-width:0}.inp textarea{flex:1}
+.bl{display:contents}.mav{display:none}.day{align-self:center;font-size:12px;color:var(--sub);margin:16px 0 6px}
+.ico{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.wn{font-size:13px;font-weight:600;margin-bottom:1px}.cnt{font-weight:400;opacity:.55;margin-left:6px;font-size:.85em}
+.chk{font-size:11px;margin-left:3px;letter-spacing:-3px;color:#8696a0}.chk.read{color:#53bdeb}.tin{float:right;font-size:11px;color:var(--sub);margin:6px -4px -4px 10px;line-height:1;position:relative;top:4px}
+/* KakaoTalk-style */
+body.T-kakao .day{background:#0000001f;color:#fff;border-radius:999px;padding:3px 12px}
+body.T-kakao .msg.them{display:grid;grid-template-columns:40px auto;column-gap:8px;max-width:86%}
+body.T-kakao .msg.them .mav{display:grid;grid-row:1/span 3;width:40px;height:40px;border-radius:15px;font-size:20px}
+body.T-kakao .msg.them .mav.cont{visibility:hidden;height:0}
+body.T-kakao .msg.them .who{margin:0 0 4px;color:#4a5560;font-size:12.5px}
+body.T-kakao .bl{display:flex;align-items:flex-end;gap:5px}body.T-kakao .me .bl{flex-direction:row-reverse}
+body.T-kakao .bl .tm{margin:0;white-space:nowrap;font-size:10.5px;color:#556677}
+body.T-kakao .b{position:relative;padding:8px 11px;font-size:15px;box-shadow:none}
+body.T-kakao .them .b.tail::before{content:"";position:absolute;left:-6px;top:0;border:7px solid transparent;border-top-color:var(--them);border-right-color:var(--them);border-radius:2px}
+body.T-kakao .me .b.tail::before{content:"";position:absolute;right:-6px;top:0;border:7px solid transparent;border-top-color:var(--me);border-left-color:var(--me);border-radius:2px}
+body.T-kakao footer{background:transparent;border-top:0}
+body.T-kakao #pic{width:34px;height:34px;border-radius:9px;border:0;background:#fff;color:#6b6b6b;font-size:22px;line-height:1;align-self:center}
+body.T-kakao .inp{background:#fff;border-radius:18px;padding:0 6px 0 2px}body.T-kakao .inp textarea{background:transparent;border:0}
+body.T-kakao #go{border-radius:6px;padding:7px 12px;font-size:14px;align-self:center}body.T-kakao footer.empty #go{display:none}
+/* WhatsApp-style */
+body.T-whatsapp{--head:#fff;--head-ink:#111b21}
+body.T-whatsapp .day{background:#fff;color:#54656f;border-radius:8px;padding:4px 10px;box-shadow:0 1px .5px #0b141a21;font-size:12.5px}
+body.T-whatsapp .b{padding:6px 9px 8px;font-size:15px}body.T-whatsapp .bl .tm{display:none}
+body.T-whatsapp .b.tail{position:relative}
+body.T-whatsapp .them .b.tail::before{content:"";position:absolute;left:-7px;top:0;border-top:8px solid var(--them);border-left:8px solid transparent}
+body.T-whatsapp .me .b.tail::before{content:"";position:absolute;right:-7px;top:0;border-top:8px solid var(--me);border-right:8px solid transparent}
+body.T-whatsapp footer{background:transparent;border-top:0}
+body.T-whatsapp .inp{background:#fff;border-radius:24px;padding:2px 4px 2px 10px;box-shadow:0 1px .5px #0b141a21;align-items:center}
+body.T-whatsapp .inp textarea{background:transparent;border:0}body.T-whatsapp #pic{order:2;color:#54656f}body.T-whatsapp .row{align-items:center}
+body.T-whatsapp #cam{display:grid;color:#54656f}body.T-whatsapp .inp #pic{order:0}
+body.T-whatsapp #go{width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
 body.L-cards .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 body.L-cards .st{flex-direction:column;text-align:center}
 body.L-cards .st small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -142,7 +176,8 @@ body.L-channel .av{width:36px;height:36px;font-size:20px}
     <div class="row">
       <button class="ib" id="pic" aria-label="사진·파일 넣기">📎</button>
       <input type="file" id="file" multiple hidden accept="image/*,.pdf,.txt,.md,.csv,.tsv,.json,.docx,.xlsx,.pptx,.hwpx,.zip,.doc,.xls,.ppt,.hwp,.rtf">
-      <textarea id="tx" rows="1" placeholder="메시지"></textarea>
+      <input type="file" id="cfile" hidden accept="image/*" capture="environment">
+      <div class="inp"><textarea id="tx" rows="1" placeholder="메시지"></textarea><button class="ib" id="cam" aria-label="사진 찍기" hidden></button></div>
       <button class="pill" id="go">보내기</button>
     </div>
   </footer>
@@ -243,6 +278,7 @@ async function loadUI() {
   const bs = document.body.style;   // optional colour overrides on top of the theme
   for (const [k, v] of [["--acc", u.accent], ["--me", u.me], ["--bg", u.bg], ["--head", u.bg]]) { if (v) bs.setProperty(k, v); else bs.removeProperty(k); }
   if (u.font) document.body.style.fontSize = u.font + "px";
+  try { skinFooter(); } catch (e) {}
   document.title = T(u.team || "우리 팀"); head();
 }
 function face(s) {
@@ -288,6 +324,23 @@ function closeView() { $("#viewer").classList.remove("on"); $("#vBody").textCont
 $("#vClose").onclick = () => history.back();
 
 
+
+
+// ── skin pieces (icons are simple generic line drawings, not the apps' own artwork) ──
+const ICO = {
+  plus: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  clip: '<svg class="ico" viewBox="0 0 24 24"><path d="M20 11.5 12.6 19a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3"/></svg>',
+  cam: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
+  send: '<svg class="ico" viewBox="0 0 24 24" style="stroke:none;fill:currentColor"><path d="M4 20.5 21 12 4 3.5 4 10l10 2-10 2z"/></svg>'
+};
+function skinFooter() {
+  const t = ST.ui.theme || "crewers", pic = $("#pic"), go = $("#go"), cam = $("#cam"), inp = document.querySelector(".inp");
+  cam.hidden = t !== "whatsapp";
+  if (t === "kakao") { pic.innerHTML = ICO.plus; go.textContent = LANG === "en" ? "Send" : "전송"; document.querySelector(".row").insertBefore(pic, inp); }
+  else if (t === "whatsapp") { pic.innerHTML = ICO.clip; cam.innerHTML = ICO.cam; go.innerHTML = ICO.send; go.setAttribute("aria-label", T("보내기")); inp.insertBefore(pic, cam); }
+  else { pic.textContent = "📎"; go.textContent = T("보내기"); document.querySelector(".row").insertBefore(pic, inp); }
+  $("#ft").classList.toggle("empty", !$("#tx").value.trim() && !ST.atts.length);
+}
 
 // ── themes ──
 const THEMES = [["crewers", "crewers", "#fbf6ef", "#ffe27a"], ["kakao", "KakaoTalk-style", "#bacee0", "#fee500"], ["whatsapp", "WhatsApp-style", "#efeae2", "#d9fdd3"],
@@ -387,6 +440,8 @@ async function loadList() {
 function head() {
   const s = ST.mode === "room" ? null : ST.list.find(x => x.id === ST.cur), r = ST.mode === "room" ? ST.rooms.find(x => x.id === ST.cur) : null;
   $("#ttl").textContent = ST.cur ? (r ? "👥 " + r.name : s ? s.name : "") : T(ST.ui.team || "우리 팀");
+  if (r && ST.ui.theme === "kakao") $("#ttl").append(el("span", "cnt", String((r.members || []).length + 1)));
+  $("#more").textContent = ST.ui.theme === "kakao" ? "≡" : ST.ui.theme === "whatsapp" ? "⋮" : "…";
   $("#back").hidden = !ST.cur; $("#more").hidden = !ST.cur || (s && (s.kind === "비서" || s.kind === "보안")); $("#add").hidden = !!ST.cur; $("#ft").hidden = !ST.cur;
 }
 
@@ -416,21 +471,33 @@ async function loadChat(first, keepTop) {
   const log = el("div", "log");
   if (d.older) { const b = el("button", "more", "이전 대화 더 보기"); b.onclick = () => { ST.n += 300; ST.sig = ""; loadChat(false, true); }; log.append(b); }
   if (!d.items.length && !ST.pending.length) log.append(el("div", "empty", "인사부터 해 보세요. \"안녕\" 한마디면 돼요."));
-  let newShown = false, prevT = 0;
-  for (const it of d.items) {
+  let newShown = false, prevT = 0, prevDay = "", prevWho = null;
+  const skin = ST.ui.theme || "crewers", L = d.items;
+  const dayOf = t => { const x = new Date(t * 1000); return x.toLocaleDateString(LANG === "en" ? "en-US" : "ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long" }); };
+  for (let ix = 0; ix < L.length; ix++) { const it = L[ix];
+    if (it.t && dayOf(it.t) !== prevDay) { prevDay = dayOf(it.t); log.append(el("div", "day", prevDay)); prevWho = null; }
     if (it.k === "tool") { log.append(el("div", "tool", "· " + it.text + (it.n > 1 ? " ×" + it.n : ""))); continue; }
     if (!newShown && ST.newFrom && it.k === "them" && it.t > ST.newFrom) { log.append(el("div", "newline", "여기부터 새 메시지")); newShown = true; }
     const w = el("div", "msg " + it.k); const b = el("div", "b");
-    if (it.who && ST.mode === "room") w.append(el("div", "who", it.who));
+    const who = it.k === "them" ? (it.who || (ST.list.find(x => x.id === ST.cur) || {}).name || "") : "";
+    const first = (it.k === "me" ? "me" : who) !== prevWho; prevWho = it.k === "me" ? "me" : who;
+    if (first) b.classList.add("tail");
+    if (it.k === "them") { const st = ST.list.find(x => x.name === who) || { kind: "" }; const mv = face(st); mv.classList.add("mav"); if (!first) mv.classList.add("cont"); w.append(mv); }
+    if (it.k === "them" && first && skin === "whatsapp" && ST.mode === "room") { const wn = el("div", "wn", who); wn.style.color = ["#1f7aec", "#d0006f", "#027eb5", "#a5620f", "#6b5bd6", "#008069"][[...who].reduce((a, c) => a + c.codePointAt(0), 0) % 6]; b.append(wn); }
+    else if (it.k === "them" && first && (ST.mode === "room" || skin === "kakao")) w.append(el("div", "who", who));
     const files = it.text ? richText(b, it.text) : [];
-    if (it.text) w.append(b);
+    const bl = el("div", "bl");
+    if (it.text) { bl.append(b); w.append(bl); }
+    const nx = L[ix + 1], lastOfMin = !nx || nx.k !== it.k || (nx.who || "") !== (it.who || "") || Math.floor((nx.t || 0) / 60) !== Math.floor((it.t || 0) / 60);
+    if (skin === "whatsapp" && it.text) { const ti = el("span", "tin", hm(it.t)); if (it.k === "me") { const later = L.slice(ix + 1).some(x => x.k === "them"); const c = el("span", "chk" + (later ? " read" : ""), "✓✓"); ti.append(c); } b.append(ti); }
     const atts = (it.att || []).map(a => [a.p, a.kind]).concat(files.map(p => [p, ""]));
     if (atts.length) {
       const th = el("div", "thumbs"); const chips = el("div");
       for (const [p, k] of atts) { const c = fileChip(p, k); (c.tagName === "IMG" ? th : chips).append(c); }
       if (th.childNodes.length) w.append(th); if (chips.childNodes.length) w.append(chips);
     }
-    if (it.t - prevT > 300 || it === last) w.append(el("div", "tm", hm(it.t)));
+    if (skin === "kakao") { if (lastOfMin && it.text) bl.append(el("div", "tm", hm(it.t))); }
+    else if (skin !== "whatsapp" && (it.t - prevT > 300 || it === last)) w.append(el("div", "tm", hm(it.t)));
     prevT = it.t;
     log.append(w);
   }
@@ -473,7 +540,7 @@ function resend(p) { p.fail = false; ST.sig = ""; loadChat(false); deliver(p); }
 
 // ── attach: 📎, paste, drag & drop ──
 function drawAtts() {
-  const box = $("#atts"); box.textContent = "";
+  const box = $("#atts"); box.textContent = ""; $("#ft").classList.toggle("empty", !$("#tx").value.trim() && !ST.atts.length);
   ST.atts.forEach((a, i) => {
     const c = el("span", "att");
     if (a.thumb) { const im = el("img"); im.alt = ""; im.src = a.thumb; c.append(im); } else c.append(document.createTextNode("📄"));
@@ -573,7 +640,8 @@ async function enablePush() {
 $("#back").onclick = () => history.back();
 window.addEventListener("popstate", () => { if ($("#viewer").classList.contains("on")) return closeView(); if (ST.cur) leaveRoom(); });
 $("#go").onclick = sendMsg;
-$("#tx").addEventListener("input", () => { grow(); saveDraft(); });
+$("#tx").addEventListener("input", () => { grow(); saveDraft(); $("#ft").classList.toggle("empty", !$("#tx").value.trim() && !ST.atts.length); });
+$("#cam").onclick = () => $("#cfile").click();
 $("#tx").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); sendMsg(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#viewer").classList.contains("on")) history.back(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) (ST.cur ? loadChat(false) : loadList()); else saveDraft(); });

@@ -21,7 +21,7 @@ To use it from your phone as well, install Tailscale (free for personal use) on 
 
 Pick a theme from **🎨 Theme**: KakaoTalk, WhatsApp, Discord, Slack or LINE style, or the default. Then change the button colour, your bubble colour and the background, or just ask your secretary ("make it dark").
 
-<p align="center"><img src="docs/themes.png" alt="KakaoTalk, WhatsApp, Discord, Slack and LINE style themes" width="900"></p>
+<p align="center"><img src="docs/themes.png" alt="KakaoTalk-style and WhatsApp-style themes" width="600"></p>
 
 ## Your first 5 minutes
 

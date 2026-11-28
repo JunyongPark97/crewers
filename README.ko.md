@@ -21,7 +21,7 @@ curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/instal
 
 **🎨 테마**에서 카카오톡·왓츠앱·디스코드·슬랙·라인 스타일이나 기본 테마를 골라요. 버튼 색, 내 말풍선 색, 배경도 바꿀 수 있고, 비서에게 "어둡게 해 줘"라고 해도 돼요.
 
-<p align="center"><img src="docs/themes.png" alt="카카오톡·왓츠앱·디스코드·슬랙·라인 스타일 테마" width="900"></p>
+<p align="center"><img src="docs/themes.png" alt="카카오톡 스타일·왓츠앱 스타일 테마" width="600"></p>
 
 ## 처음 5분
 
