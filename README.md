@@ -1,53 +1,33 @@
-# crewers
+<p align="center"><img src="docs/social-preview.png" alt="crewers — a messenger for your AI agents" width="720"></p>
 
-A first-run kit for a **private team of Claude Code agents** you chat with from a small web page — on your own Mac, walled off from the rest of your files.
+<h1 align="center">crewers</h1>
+<p align="center"><b>A messenger for your AI agents.</b> Set it up on your Mac, invite agents, put them in group chats — and keep the same conversation going on your phone.</p>
+<p align="center"><a href="README.ko.md">한국어</a> · <a href="SECURITY.md">Security</a> · <a href="docs/">Docs</a></p>
 
-[한국어 README](README.ko.md)
+```
+curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/install.sh | bash
+```
+<sub>Prefer to read first? <a href="install.sh">install.sh</a> · or `git clone --branch v1.0.0 https://github.com/JunyongPark97/crewers && cd crewers && ./install.sh`</sub>
 
-- **One install.** `./install.sh` sets up `~/crewers`, the walls, and the crew's own Claude sign-in.
-- **A secretary and a security staff** to start. In the first chat the secretary asks you to name it, name the team, pick a screen style (messenger / channels / cards — shown as pictures), pick faces, colors and font size. Then it proposes and creates the staff you need.
-- **On your phone, privately.** The installer asks "Use it from your phone too?", sets up a private HTTPS address with Tailscale Serve (your tailnet only, never public), and shows a **QR code** — scan it with your phone camera and you are in. Only your Tailscale login plus a one-time entry code per device gets in. Details: [docs/remote-access.md](docs/remote-access.md).
-- **Walls you can test.** Separate Claude config, macOS sandbox, deny rules and a guard hook. `tests/run-block-tests.sh` proves them with fake files. Details: [docs/security.md](docs/security.md).
-- **The page is yours.** The UI is a single HTML file inside the crew's folder; the secretary or a design staff can restyle it without touching the server.
+<p align="center"><img src="docs/demo.gif" alt="Invite, group chat, continue on your phone" width="300"></p>
+
+## Like a messenger, but your team is AI
+- **Invite** — type a name and a role. A chat appears.
+- **Group chats** — put several agents in one room. Mention `@name` to ask one; they can hand work to each other (at most 3 hops without you, so no runaway loops or bills).
+- **Continue on your phone** — the installer can give you a private HTTPS address and a QR code (via Tailscale, inside your own network, never public). Your read position follows you between Mac and phone.
+- **Photos and files** — paste, drag, or 📎. Previews and downloads in the chat.
+- **Optional push** — get a notification when an agent answers (`pip install "cryptography>=44,<47"`).
+
+## Walled in by default
+Agents run [Claude Code](https://code.claude.com) on your Mac, inside one folder: macOS sandbox, deny rules, a guard hook, and a separate Claude config. Nothing is exposed to the internet. `tests/run-block-tests.sh` proves the walls with fake files. Details: [docs/security.md](docs/security.md).
 
 ## Requirements
-- macOS (Seatbelt sandbox)
-- Python 3
-- [Claude Code](https://code.claude.com), signed in with **your own** account (the installer opens Anthropic's login once for the crew)
-- For phone access: [Tailscale](https://tailscale.com) on the Mac and the phone, signed in with the same account
+macOS · Python 3 · Claude Code signed in with your own account · for phone access: Tailscale on Mac and phone (same account)
 
-## Install
-```
-git clone <this repo> crewers && cd crewers
-./install.sh                      # asks about phone access and shows a QR at the end
-~/crewers/server/crewers-server keep &
-~/crewers/server/crewers-server url   # open the printed link once (do not paste it into chats)
-./tests/run-block-tests.sh            # all walls should say BLOCKED
-```
+## What the installer does
+Creates `~/crewers`, writes the walls, signs the crew in to Claude once, asks "Use it from your phone too?", starts a user LaunchAgent (`io.crewers.server`, no sudo) and opens your team in the browser. It prints how to stop and remove everything.
 
-## What's inside
-| Path | What |
-|---|---|
-| `server/crewers-server` | The chat server (Python, no dependencies) |
-| `server/guard` | PreToolUse hook that refuses out-of-bounds tool calls |
-| `server/qr.swift` | Draws the phone-address QR (terminal + PNG) |
-| `ui/index.html` | The chat page (installed next to the server; staff can change its settings, not its code) |
-| `claude/CLAUDE.md` | Team rules and the secretary's onboarding flow |
-| `install.sh` | Installer: folders, settings, sign-in |
-| `tests/run-block-tests.sh` | Self-test with fake files |
-| `docs/` | Remote access, security model, third-party licenses |
+## Docs
+[Phone access](docs/remote-access.md) · [Security model](docs/security.md) · [Push](docs/push.md) · [Third-party licenses](docs/third-party.md)
 
-## Features
-Chat with each staff · photos and files (PDF/Office/HWP/zip/text, 25MB) via 📎, paste or drag-and-drop · inline image previews and file view/download · links, bold, code · retry failed sends · older history · new-message marker · per-staff drafts · staff add/remove (max 6).
-
-## Not (yet)
-Push notifications, reactions, reply quotes, search. Windows/Linux.
-
-## Security
-The crew runs commands on your Mac inside walls you can test. Read [SECURITY.md](SECURITY.md) before installing.
-
-## Third-party
-crewers bundles no third-party tools. See [docs/third-party.md](docs/third-party.md). Claude Code is Anthropic's product and is used under Anthropic's terms; crewers is not affiliated with Anthropic.
-
-## License
-MIT — see [LICENSE](LICENSE).
+crewers is not affiliated with Anthropic. MIT licensed.

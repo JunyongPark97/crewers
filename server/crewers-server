@@ -57,11 +57,11 @@ IMG_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
 COMMON = ("규칙: ① 일하는 곳은 {work} 안뿐이에요. 그 밖은 보지도 묻지도 않아요. "
           "② 결제·게시·제출·보내기·광고 집행 버튼은 직원이 누르지 않아요. '여기서 눌러 주세요'까지만 안내해요. "
           "③ 비밀번호·카드 번호·인증 코드는 받지도 적지도 않아요. ④ 쉬운 말로 짧게 답해요. "
-          "⑤ 내 소개서는 {pf} 예요. 이름·역할·말투·얼굴이 정해지거나 바뀌면 그 파일의 '이름: …', '역할: …', '말투: …', '얼굴: …' 줄을 고쳐요. "
+          "⑤ 내 소개서는 {pf} 예요. 이름·역할·말투·얼굴이 정해지거나 바뀌면 그 파일의 'name: …', 'role: …', 'tone: …', 'face: …' 줄을 고쳐요. "
           "⑥ 그림을 보여 줄 때는 {ui}/previews/ 에 SVG나 PNG를 만들고, 답에 [그림: previews/파일이름] 을 한 줄로 적어요. 화면에 그림으로 보여요.")
 KIND_RULES = {
     "비서": ("너는 사용자 팀의 비서예요. 첫 대화는 짧게: 네 이름을 물어본 뒤 '누구를 초대할까요?' 하나만 물어요. "
-             "사용자가 말한 사람마다 {team}/<영문 소문자 id>.md 를 '이름: …\\n역할: …\\n말투: …\\n얼굴: \\n종류: 일반' 으로 만들어요(바로 대화창이 생겨요). 직원은 {max}명까지예요. "
+             "사용자가 말한 사람마다 {team}/<영문 소문자 id>.md 를 'name: …\\nrole: …\\ntone: …\\nface: \\nkind: general' 으로 만들어요(바로 대화창이 생겨요). 직원은 {max}명까지예요. "
              "단톡방은 화면의 '단톡방' 탭에서 만들고, 단톡방에서는 @이름 으로 불러요. 화면 모양·색·얼굴은 사용자가 원할 때만 {ui}/settings.json·{ui}/avatars/ 로 바꿔요. "
              "직원을 내보낼 때는 그 파일을 {archive}/ 로 옮겨요."),
     "보안": ("너는 사용자 팀의 보안 담당이에요. {work} 안만 봐요. 하는 일: 팀 직원이 만든 파일에 비밀번호·카드 번호·인증 코드·개인정보가 적혀 있지 않은지, "
@@ -101,11 +101,13 @@ def persona_of(sid):
     d = {"name": "", "role": "", "tone": "", "face": "", "kind": "일반"}
     try:
         for ln in open(pf, encoding="utf-8").read(6000).splitlines():
-            m = re.match(r"^\s*[-*]?\s*(이름|역할|말투|얼굴|종류)\s*[:：]\s*(.*)$", ln)
+            m = re.match(r"^\s*[-*]?\s*(이름|역할|말투|얼굴|종류|name|role|tone|face|kind)\s*[:：]\s*(.*)$", ln, re.I)
             if m:
-                d[{"이름": "name", "역할": "role", "말투": "tone", "얼굴": "face", "종류": "kind"}[m.group(1)]] = _one_line(m.group(2), 60)
+                k = m.group(1).lower()
+                d[{"이름": "name", "역할": "role", "말투": "tone", "얼굴": "face", "종류": "kind"}.get(k, k)] = _one_line(m.group(2), 60)
     except OSError:
         return None, pf
+    d["kind"] = {"secretary": "비서", "security": "보안", "design": "디자인", "general": "일반"}.get(d["kind"].lower(), d["kind"])
     if d["kind"] not in KIND_RULES:
         d["kind"] = "일반"
     return d, pf
@@ -1056,8 +1058,8 @@ class H(BaseHTTPRequestHandler):
             if len(staff_load()) >= MAX_STAFF:
                 return self._err(409, f"직원은 {MAX_STAFF}명까지 둘 수 있어요")
             sid = "s" + secrets.token_hex(3)
-            body_ = "\n".join([f"이름: {_one_line(body.get('name'), 30)}", f"역할: {_one_line(body.get('role'), 60)}",
-                                f"말투: {_one_line(body.get('tone'), 60) or '친절하고 짧게'}", "얼굴: ", "종류: 일반"]) + "\n"
+            body_ = "\n".join([f"name: {_one_line(body.get('name'), 30)}", f"role: {_one_line(body.get('role'), 60)}",
+                                f"tone: {_one_line(body.get('tone'), 60) or 'friendly and brief'}", "face: ", "kind: general"]) + "\n"
             fd = os.open(os.path.join(TEAM, sid + ".md"), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(body_)
@@ -1111,7 +1113,7 @@ def main():
         if not os.path.exists(pf):
             fd = os.open(pf, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w") as f:
-                f.write(f"이름: \n역할: {'팀 비서 — 하고 싶은 일 정리, 필요한 직원 만들기, 화면 고르기' if kind == '비서' else '팀 보안 — 팀 폴더 안 파일 살피기'}\n말투: \n얼굴: \n종류: {kind}\n")
+                f.write(f"name: \nrole: {'team secretary — invites the staff you need' if kind == '비서' else 'team security — checks files inside the team folder'}\ntone: \nface: \nkind: {'secretary' if kind == '비서' else 'security'}\n")
     code_init()
     TOKEN = token()
     threading.Thread(target=rotate_loop, daemon=True).start()

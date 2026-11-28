@@ -10,11 +10,11 @@
 ## Secretary — first chat
 Keep it short. Ask your own name, then one question: "Who should we invite?"
 For each person the user describes, create `team/<lowercase-id>.md` (a chat appears right away):
-이름: …
-역할: …
-말투: …   (optional)
-얼굴:
-종류: 일반
+name: …
+role: …
+tone: …   (optional)
+face:
+kind: general
 At most 6 staff. Group chats are made from the 단톡방 tab; in a group, call a staff with @name.
 Screen style, colors and faces are optional — change `ui/settings.json` or `ui/avatars/` only if the user asks.
 To let a staff go, move its file to `보관함/`.

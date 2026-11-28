@@ -1,11 +1,27 @@
 #!/bin/bash
-# crewers installer — one run sets up a private, local-only team of Claude Code agents.
-# Usage:  ./install.sh            (installs to ~/crewers)
-#         CREWERS_HOME=~/myteam ./install.sh
+# crewers installer — one run sets up your private team of Claude Code agents you chat with like a messenger.
+# One line:  curl -fsSL https://raw.githubusercontent.com/JunyongPark97/crewers/v1.0.0/install.sh | bash
+# Or:        git clone --branch v1.0.0 https://github.com/JunyongPark97/crewers && cd crewers && ./install.sh
+# Everything runs inside main(), called on the very last line: a download cut short runs nothing.
 set -euo pipefail
 umask 077
+CREWERS_REF="v1.0.0"
+CREWERS_REPO="https://github.com/JunyongPark97/crewers"
 
+bootstrap() {   # piped from curl: fetch the same tagged release, check it matches this script, then run it from the checkout
+  local dst="$HOME/.crewers-src"
+  command -v git >/dev/null || { echo "crewers: git is required (xcode-select --install)"; exit 1; }
+  if [ -d "$dst/.git" ]; then git -C "$dst" fetch -q --tags origin && git -C "$dst" checkout -q "$CREWERS_REF"
+  else git clone -q --branch "$CREWERS_REF" "$CREWERS_REPO" "$dst"; fi
+  [ "$(git -C "$dst" rev-parse HEAD)" = "$(git -C "$dst" rev-parse "$CREWERS_REF^{commit}")" ] || { echo "crewers: checkout does not match $CREWERS_REF — stopping"; exit 1; }
+  echo "crewers: using $CREWERS_REF at commit $(git -C "$dst" rev-parse HEAD) — compare it with the release page before trusting it"
+  exec bash "$dst/install.sh"
+}
+
+main() {
+case "$0" in bash|-bash|sh|-sh|/dev/stdin|/dev/fd/*) bootstrap ;; esac
 SRC="$(cd "$(dirname "$0")" && pwd)"
+[ -f "$SRC/server/crewers-server" ] || bootstrap
 CK="${CREWERS_HOME:-$HOME/crewers}"
 CK="$(python3 -c 'import os,sys;print(os.path.realpath(os.path.expanduser(sys.argv[1])))' "$CK")"
 PORT="${CREWERS_PORT:-8750}"
@@ -126,10 +142,35 @@ EOF
   fi
 fi
 
-say "Done."
+# 6. start it now and at login (user LaunchAgent only — no sudo)
+PL="$HOME/Library/LaunchAgents/io.crewers.server.plist"
+mkdir -p "$HOME/Library/LaunchAgents"
+cat > "$PL" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>io.crewers.server</string>
+  <key>ProgramArguments</key><array><string>$CK/server/crewers-server</string></array>
+  <key>EnvironmentVariables</key><dict><key>CREWERS_HOME</key><string>$CK</string><key>CREWERS_PORT</key><string>$PORT</string><key>PATH</key><string>$(dirname "$(command -v claude)"):/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>$CK/server/server.log</string>
+</dict></plist>
+PLIST
+chmod 600 "$PL"
+launchctl bootout "gui/$(id -u)/io.crewers.server" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$PL"
+for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.5; done
+URL="$(CREWERS_HOME="$CK" CREWERS_PORT="$PORT" "$CK/server/crewers-server" url)"
+[ "${CREWERS_NO_OPEN:-}" = 1 ] || open "$URL" 2>/dev/null || true
+
+say "Done. Your team is open in the browser."
 cat <<EOF
-Start the server:   CREWERS_HOME="$CK" "$CK/server/crewers-server" keep &
-Open it (local):    CREWERS_HOME="$CK" "$CK/server/crewers-server" url   → open the printed link once in your browser
-Check the walls:    ./tests/run-block-tests.sh
-Phone access: see above (or docs/remote-access.md). Turn it off any time: tailscale serve --https=8443 off
+Runs at login as:   io.crewers.server  (~/Library/LaunchAgents/io.crewers.server.plist)
+Stop it:            launchctl bootout gui/$(id -u)/io.crewers.server
+Remove it:          launchctl bootout gui/$(id -u)/io.crewers.server; rm ~/Library/LaunchAgents/io.crewers.server.plist; rm -rf "$CK"
+Open again later:   CREWERS_HOME="$CK" "$CK/server/crewers-server" url
+Check the walls:    "${SRC}/tests/run-block-tests.sh"
 EOF
+}
+
+main "$@"
