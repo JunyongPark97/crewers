@@ -473,6 +473,16 @@ struct PhoneView: View {
 
 // MARK: - app
 
+/// Menu bar symbol: MenuBarIcon.png inside the app (black template image, follows light/dark menu bar). Falls back to a system symbol in dev runs.
+@ViewBuilder func menuBarIcon() -> some View {
+    if let img = Bundle.main.image(forResource: "MenuBarIcon") {
+        let _ = { img.isTemplate = true; img.size = NSSize(width: 18, height: 18) }()
+        Image(nsImage: img)
+    } else {
+        Image(systemName: "bubble.left.and.bubble.right.fill")
+    }
+}
+
 @main
 struct CrewersApp: App {
     @StateObject var m = Model()
@@ -535,7 +545,7 @@ struct CrewersApp: App {
             }
         Window(L("Use it on your phone", "폰에서도 쓰기"), id: "phone") { PhoneView().environmentObject(m) }
             .windowResizability(.contentSize)
-        MenuBarExtra("crewers", systemImage: "bubble.left.and.bubble.right.fill") {
+        MenuBarExtra {
             Button(L("Open crewers", "crewers 열기")) { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
             Button(L("Use on your phone…", "폰에서도 쓰기…")) { openWindow(id: "phone"); NSApp.activate(ignoringOtherApps: true) }.disabled(!m.ready)
             Divider()
@@ -545,6 +555,8 @@ struct CrewersApp: App {
             Toggle(L("Hide message text in notifications", "알림에 내용 숨기기"), isOn: $hideNotifyText)
             Divider()
             Button(L("Quit", "종료")) { NSApp.terminate(nil) }.keyboardShortcut("q")
+        } label: {
+            menuBarIcon()
         }
     }
 }

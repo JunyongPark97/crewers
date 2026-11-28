@@ -15,12 +15,13 @@ lipo -create "$OUT/crewers-arm64" "$OUT/crewers-x86_64" -output "$APP/Contents/M
 for f in install.sh LICENSE SECURITY.md bin server ui team claude tests; do cp -R "$f" "$APP/Contents/Resources/crewers/"; done
 find "$APP/Contents/Resources/crewers" -name '.DS_Store' -delete
 
-# icon from ui/icon.png
+# app icon from mac/AppIcon-1024.png (macOS icon grid); menu bar template images next to it
 IS="$OUT/icon.iconset"; mkdir -p "$IS"
 for s in 16 32 128 256 512; do
-  sips -z $s $s ui/icon.png --out "$IS/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s*2)) $((s*2)) ui/icon.png --out "$IS/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z $s $s mac/AppIcon-1024.png --out "$IS/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) mac/AppIcon-1024.png --out "$IS/icon_${s}x${s}@2x.png" >/dev/null
 done
+cp mac/MenuBarIcon.png mac/MenuBarIcon@2x.png "$APP/Contents/Resources/"
 iconutil -c icns "$IS" -o "$APP/Contents/Resources/crewers.icns"; rm -rf "$IS"
 
 cat > "$APP/Contents/Info.plist" <<PL
